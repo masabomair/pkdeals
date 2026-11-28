@@ -2,3 +2,4 @@ docs/data/
 __pycache__/
 *.apk
 notification-preview.png
+history/
