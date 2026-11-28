@@ -17,7 +17,7 @@ on:
     paths: ["collector/**", ".github/workflows/pipeline.yml"]
 
 permissions:
-  contents: write   # to save the price history on its own branch
+  contents: read
   pages: write
   id-token: write
   actions: write
@@ -65,41 +65,10 @@ jobs:
             curl -fsSL "$base/logos/$id.png" -o "docs/data/logos/$id.png" || rm -f "docs/data/logos/$id.png"
           done
 
-      # every product's price over time lives on its own branch,
-      # price-history, made on the first run. If it can't be fetched, the
-      # round runs without it rather than starting the history over.
-      - name: Fetch price history
-        continue-on-error: true
-        env:
-          REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
-        run: |
-          rm -rf history history-new
-          git init -q -b price-history history-new
-          code=0; git ls-remote --exit-code --heads "$REPO" price-history >/dev/null || code=$?
-          if [ $code = 0 ]; then
-            git -C history-new fetch -q --depth=1 "$REPO" price-history
-            git -C history-new reset -q --hard FETCH_HEAD
-          elif [ $code != 2 ]; then
-            exit 1   # GitHub didn't answer; 2 means the branch doesn't exist yet
-          fi
-          mv history-new history
-
       - name: Full refresh
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: python3 collector/collect.py
-
-      - name: Save price history
-        continue-on-error: true
-        env:
-          REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
-        run: |
-          [ -d history ] || exit 0
-          cd history
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898799+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Prices $(date -u +%Y-%m-%dT%H)" || exit 0
-          git push -q "$REPO" HEAD:price-history
 
       - name: Brand icons
         continue-on-error: true

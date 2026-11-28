@@ -9,14 +9,9 @@ Output (in ../docs/data, served by GitHub Pages):
   deals/<brand>.json - that brand's in-stock discounted products, best first
   top.json           - the 2000 best deals across all brands (home screen)
   brands.json        - per-brand summary (sale count, max % off, last checked)
-
-Price history (in ../history, or $HISTORY_DIR, only if that folder exists):
-  <brand>.jsonl      - every product's price over time, one line per product
 """
 import html
 import json
-import statistics
-from collections import Counter
 import os
 import re
 import sys
@@ -240,35 +235,6 @@ def classify(p, default_gender="Women"):
     return gender, "Ready to Wear"
 
 
-def typo_was(was, p):
-    """A size whose old price is far above the item's usual old price is a
-    typo in the brand's shop (Limelight once listed one size of a Rs 3,699
-    shirt as Rs 377,638), not a real discount."""
-    olds = []   # a size with no old price counts at its normal price
-    for v in p.get("variants", []):
-        try:
-            olds.append(max(float(v.get("compare_at_price") or 0), float(v.get("price") or 0)))
-        except ValueError:
-            pass
-    olds = [o for o in olds if o > 0]
-    return bool(olds) and was > 2 * statistics.median_low(olds)
-
-
-def snapshot(p):
-    """The item's usual price and old price right now (the most common across
-    its sizes, sold out or not), for the price history. was is 0 when the
-    item isn't discounted."""
-    vs = p.get("variants") or []
-    try:
-        price = Counter(round(float(v.get("price") or 0)) for v in vs).most_common(1)[0][0]
-        was = Counter(round(float(v.get("compare_at_price") or 0)) for v in vs).most_common(1)[0][0]
-    except (ValueError, IndexError):
-        return None
-    if price <= 0:
-        return None
-    return price, (was if was > price else 0), (p.get("created_at") or "")[:10] or None
-
-
 def to_deal(brand, p):
     if JUNK.search(p.get("title") or ""):
         return None
@@ -286,7 +252,7 @@ def to_deal(brand, p):
             continue
         if not v.get("available", True):
             continue
-        if price > 0 and was > price and not typo_was(was, p):
+        if price > 0 and was > price:
             if best is None or (was - price) / was > (best[1] - best[0]) / best[1]:
                 best = (price, was)
             if size_idx is not None:
@@ -379,15 +345,13 @@ def collect_sfcc(brand):
         if len(tiles) < size:
             break
         time.sleep(DELAY)
-    # only the sale grid is readable here, so only sale prices are recorded
-    prices = {d["id"].split("-", 1)[1]: (d["price"], d["was"], None) for d in deals}
-    return deals, total, prices
+    return deals, total
 
 
 def collect_brand(brand):
     if brand.get("type") == "sfcc":
         return collect_sfcc(brand)
-    deals, total, seen, prices = [], 0, set(), {}
+    deals, total, seen = [], 0, set()
     for page in range(1, MAX_PAGES + 1):
         url = f"https://{brand['domain']}/products.json?limit={PAGE_SIZE}&page={page}"
         try:
@@ -402,44 +366,13 @@ def collect_brand(brand):
         seen.update(p.get("id") for p in fresh)
         total += len(fresh)
         for p in fresh:
-            snap = snapshot(p)
-            if snap:
-                prices[str(p["id"])] = snap
             d = to_deal(brand, p)
             if d:
                 deals.append(d)
         if len(products) < PAGE_SIZE:
             break
         time.sleep(DELAY)
-    return deals, total, prices
-
-
-HISTORY = Path(os.environ.get("HISTORY_DIR") or ROOT.parent / "history")
-
-
-def update_history(old_lines, prices, stamp):
-    """Price history of one brand: one line per product, in id order,
-    {"id", "listed", "p": [[when, price, was], ...]}. A new entry is added only
-    when the price or old price changes, so the file stays small and git
-    diffs stay a few lines. Products that left the shop keep their history."""
-    items = {}
-    for line in old_lines:
-        if line.strip():
-            h = json.loads(line)
-            items[h["id"]] = h
-    for pid, (price, was, listed) in prices.items():
-        h = items.setdefault(pid, {"id": pid, "listed": listed, "p": []})
-        if listed and not h.get("listed"):
-            h["listed"] = listed
-        if not h["p"] or h["p"][-1][1:] != [price, was]:
-            h["p"].append([stamp, price, was])
-    return [json.dumps(items[k], separators=(",", ":")) for k in sorted(items)]
-
-
-def write_history(brand_id, prices, stamp):
-    f = HISTORY / f"{brand_id}.jsonl"
-    old = f.read_text().splitlines() if f.exists() else []
-    f.write_text("\n".join(update_history(old, prices, stamp)) + "\n")
+    return deals, total
 
 
 ALL_COLS = ["id", "brand", "title", "path", "image", "price", "was", "off", "gender",
@@ -489,15 +422,13 @@ def main():
             res = results[b["id"]]
             if isinstance(res, Exception):
                 raise res
-            deals, total, prices = res
+            deals, total = res
         except Exception as e:  # keep the last good data for this brand
             failures += 1
             print(f"  ! {b['name']}: {e}", file=sys.stderr)
             summary.append({**old, **b, "error": str(e)[:200]} if old else {**b, "error": str(e)[:200]})
             continue
         all_deals += deals
-        if HISTORY.is_dir():
-            write_history(b["id"], prices, now[:13])   # e.g. 2026-11-28T21 (UTC hour)
         info = {
             **b,
             "products": total,
