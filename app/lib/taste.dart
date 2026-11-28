@@ -186,6 +186,8 @@ class Taste {
   static bool get doneToday => _p.getString('deckDay') == _today;
   static Future<void> markDoneToday() => _p.setString('deckDay', _today);
 
+  static final _rnd = Random();
+
   static bool _good(Deal d, String gender) =>
       d.isClothing &&
       d.image != null &&
@@ -195,10 +197,9 @@ class Taste {
   /// First deck: 10 deals that are as different from each other as possible
   /// (type, kind, fabric, price band, brand), so a few swipes teach a lot.
   static List<Deal> starterDeck(List<Deal> all, String gender, {int n = 10}) {
-    final rnd = Random(DateTime.now().day);
-    final pool = all.where((d) => _good(d, gender)).toList()
-      ..sort((a, b) => b.off.compareTo(a.off));
-    final top = pool.take(3000).toList()..shuffle(rnd);
+    // a fresh random draw for every person, every time, from every deal
+    // that fits (not just the biggest discounts)
+    final top = all.where((d) => _good(d, gender)).toList()..shuffle(_rnd);
     final out = <Deal>[];
     final usedBrands = <String>{}, usedKeys = <String>{};
     final genders = gender == 'All'
@@ -230,7 +231,13 @@ class Taste {
     if (!ready) return starterDeck(all, gender, n: n);
     final seen = _swiped;
     final pool = all.where((d) => _good(d, gender) && !seen.contains(d.id));
-    final ranked = pool.toList()..sort((a, b) => rank(b).compareTo(rank(a)));
+    // random picks from the best 200 fits, so two people with the same taste
+    // (or the same person twice) never get the same deck
+    final ranked =
+        (pool.toList()..sort((a, b) => rank(b).compareTo(rank(a))))
+            .take(200)
+            .toList()
+          ..shuffle(_rnd);
     final out = <Deal>[];
     final perBrand = <String, int>{};
     for (final d in ranked) {
@@ -239,15 +246,12 @@ class Taste {
       perBrand[d.brand] = (perBrand[d.brand] ?? 0) + 1;
       out.add(d);
     }
-    final rnd = Random();
-    final wild = (pool.toList()..sort((a, b) => b.off.compareTo(a.off)))
-        .take(300)
-        .where((d) => !out.contains(d))
-        .toList();
+    // two wildcards from anything at all, so taste never gets stuck
+    final wild = pool.where((d) => !out.contains(d)).toList();
     for (var i = 0; i < 2 && wild.isNotEmpty; i++) {
       out.insert(
-        rnd.nextInt(out.length + 1),
-        wild.removeAt(rnd.nextInt(wild.length)),
+        _rnd.nextInt(out.length + 1),
+        wild.removeAt(_rnd.nextInt(wild.length)),
       );
     }
     return out;

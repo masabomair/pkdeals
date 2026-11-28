@@ -100,4 +100,15 @@ void main() {
     expect(deck.any((d) => all.take(5).contains(d)), isFalse);
     expect(deck.length, 10);
   });
+
+  test('decks are random: two draws are not the same', () {
+    final all = [
+      for (var b = 0; b < 30; b++)
+        for (var i = 0; i < 10; i++)
+          deal('$b-$i', brand: 'brand$b', price: 800 + 900 * i),
+    ];
+    final a = Taste.starterDeck(all, 'Women').map((d) => d.id).toList();
+    final b = Taste.starterDeck(all, 'Women').map((d) => d.id).toList();
+    expect(a, isNot(equals(b)));
+  });
 }
