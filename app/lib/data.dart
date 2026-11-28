@@ -42,6 +42,17 @@ class Deal {
   final int? pieces, firstSeen;
   final List<String> colors, sizes;
 
+  /// How many sizes the item comes in, sold out or not (0 = unknown).
+  final int sizeTotal;
+
+  /// Minute (since epoch) the deal first appeared, for "Just dropped".
+  final int? seenMin;
+
+  /// What the price history says: kind ('x' old price raised, 'r' real
+  /// discount, 'd' dropped further, 'l' lowest seen) and a price in rupees.
+  final String? checkKind;
+  final int? checkPrice;
+
   Deal({
     required this.id,
     required this.brand,
@@ -59,7 +70,23 @@ class Deal {
     this.firstSeen,
     this.colors = const [],
     this.sizes = const [],
+    this.sizeTotal = 0,
+    this.seenMin,
+    this.checkKind,
+    this.checkPrice,
   });
+
+  /// Few sizes left of several: "Last size" / "2 sizes left".
+  bool get lowStock => sizeTotal >= 3 && sizes.isNotEmpty && sizes.length <= 2;
+  String get stockTag => sizes.length == 1 ? 'LAST SIZE' : '2 SIZES LEFT';
+
+  /// Minutes since the deal appeared (null when unknown).
+  int? get minutesAgo => seenMin == null
+      ? null
+      : DateTime.now().millisecondsSinceEpoch ~/ 60000 - seenMin!;
+
+  /// Went on sale in the last 3 hours.
+  bool get justDropped => (minutesAgo ?? 9999) < 180;
 
   int get saving => was - price;
 
@@ -90,6 +117,9 @@ class Deal {
     'first_seen': firstSeen,
     'colors': colors,
     'sizes': sizes,
+    'size_total': sizeTotal,
+    'seen_min': seenMin,
+    if (checkKind != null) 'check': [checkKind, checkPrice],
   };
 
   factory Deal.fromJson(Map<String, dynamic> j) => Deal(
@@ -109,6 +139,10 @@ class Deal {
     firstSeen: j['first_seen'],
     colors: List<String>.from(j['colors'] ?? const []),
     sizes: List<String>.from(j['sizes'] ?? const []),
+    sizeTotal: j['size_total'] ?? 0,
+    seenMin: j['seen_min'],
+    checkKind: (j['check'] as List?)?.first as String?,
+    checkPrice: (j['check'] as List?)?.last as int?,
   );
 }
 
@@ -132,7 +166,10 @@ List<Deal> _parseAll(Map<String, Object> args) {
       iFab = c('fabric'),
       iCol = c('colors'),
       iSz = c('sizes'),
-      iSeen = c('first_seen');
+      iSeen = c('first_seen'),
+      iSzT = c('size_total'),
+      iMin = c('seen_min'),
+      iChk = c('check');
   final out = <Deal>[];
   for (final r in (j['rows'] as List)) {
     final row = r as List;
@@ -158,6 +195,10 @@ List<Deal> _parseAll(Map<String, Object> args) {
         colors: List<String>.from(row[iCol] as List),
         sizes: List<String>.from(row[iSz] as List),
         firstSeen: iSeen >= 0 ? row[iSeen] as int? : null,
+        sizeTotal: iSzT >= 0 ? (row[iSzT] as int? ?? 0) : 0,
+        seenMin: iMin >= 0 ? row[iMin] as int? : null,
+        checkKind: iChk >= 0 ? (row[iChk] as List?)?.first as String? : null,
+        checkPrice: iChk >= 0 ? (row[iChk] as List?)?.last as int? : null,
       ),
     );
   }
@@ -386,6 +427,7 @@ class Filters {
   int minStep = 0, maxStep = priceSteps.length - 1;
   int minOff = 0;
   bool newOnly = false;
+  bool lastChance = false;
   SortBy sort = SortBy.off;
 
   Filters copy() => Filters()
@@ -402,6 +444,7 @@ class Filters {
     ..maxStep = maxStep
     ..minOff = minOff
     ..newOnly = newOnly
+    ..lastChance = lastChance
     ..sort = sort;
 
   /// Number of sheet filters in use (not gender, search or sort).
@@ -414,7 +457,8 @@ class Filters {
       (brands.isNotEmpty ? 1 : 0) +
       (minStep > 0 || maxStep < priceSteps.length - 1 ? 1 : 0) +
       (minOff > 0 ? 1 : 0) +
-      (newOnly ? 1 : 0);
+      (newOnly ? 1 : 0) +
+      (lastChance ? 1 : 0);
 
   void clearSheet() {
     types = {};
@@ -427,6 +471,7 @@ class Filters {
     maxStep = priceSteps.length - 1;
     minOff = 0;
     newOnly = false;
+    lastChance = false;
   }
 
   bool matches(Deal d, {bool ignorePrice = false}) {
@@ -441,6 +486,7 @@ class Filters {
     if (brands.isNotEmpty && !brands.contains(d.brand)) return false;
     if (d.off < minOff) return false;
     if (newOnly && !d.isNew) return false;
+    if (lastChance && !d.lowStock) return false;
     if (!ignorePrice) {
       if (d.price < priceSteps[minStep]) return false;
       if (maxStep < priceSteps.length - 1 && d.price > priceSteps[maxStep])
@@ -467,7 +513,12 @@ class Filters {
       case SortBy.high:
         out.sort((a, b) => b.price.compareTo(a.price));
       case SortBy.newest:
-        out.sort((a, b) => (b.firstSeen ?? 0).compareTo(a.firstSeen ?? 0));
+        // minute precision where known, else the hour
+        out.sort(
+          (a, b) => (b.seenMin ?? (b.firstSeen ?? 0) * 60).compareTo(
+            a.seenMin ?? (a.firstSeen ?? 0) * 60,
+          ),
+        );
       case SortBy.off:
         out.sort(
           (a, b) => b.off != a.off

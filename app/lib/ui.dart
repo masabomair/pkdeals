@@ -368,7 +368,13 @@ class _DealCardState extends State<DealCard> {
                   children: [
                     DealImage(d.image),
                     Positioned(left: 8, top: 8, child: OffBadge(d.off)),
-                    if (d.isNew)
+                    if (d.lowStock)
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Tag.urgent(d.stockTag),
+                      )
+                    else if (d.isNew)
                       const Positioned(left: 8, bottom: 8, child: Tag('NEW')),
                     if (widget.status != null)
                       Positioned(
@@ -520,18 +526,24 @@ class OffBadge extends StatelessWidget {
 
 class Tag extends StatelessWidget {
   final String text;
-  const Tag(this.text, {super.key});
+  final Color bg, fg;
+  const Tag(this.text, {super.key, this.bg = Colors.white, this.fg = Rang.ink});
+
+  /// Saffron "LAST SIZE" / "2 SIZES LEFT".
+  const Tag.urgent(this.text, {super.key})
+    : bg = const Color(0xFFF2A93B),
+      fg = Rang.ink;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: bg,
       borderRadius: BorderRadius.circular(7),
     ),
     child: Text(
       text,
-      style: const TextStyle(
-        color: Rang.ink,
+      style: TextStyle(
+        color: fg,
         fontWeight: FontWeight.w800,
         fontSize: 10,
         letterSpacing: .5,
@@ -1046,6 +1058,8 @@ class _ProductSheetState extends State<ProductSheet> {
           ],
           const SizedBox(height: 10),
           _stockLine(context, brand, d),
+          const SizedBox(height: 8),
+          _priceCheck(context, d, price),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
@@ -1371,6 +1385,92 @@ class _ProductSheetState extends State<ProductSheet> {
 }
 
 extension on _ProductSheetState {
+  /// What Sale Mela's own price history says about this discount.
+  Widget _priceCheck(BuildContext context, Deal d, int price) {
+    final r = RC.of(context);
+    final ref = d.checkPrice ?? 0;
+    final (
+      IconData icon,
+      Color fg,
+      Color bg,
+      String title,
+      String body,
+    ) = switch (d.checkKind) {
+      'x' => (
+        Icons.warning_amber_rounded,
+        const Color(0xFF9A5B00),
+        const Color(0xFFFFF1D9),
+        'Old price looks inflated',
+        price < ref
+            ? 'Before the sale it sold for ${rupees(ref)}, so the real discount is '
+                  '${((ref - price) * 100 / ref).round()}%, not ${d.off}%.'
+            : 'Before the sale it sold for ${rupees(ref)}. This price is no lower.',
+      ),
+      'r' => (
+        Icons.verified_outlined,
+        r.green,
+        r.green.withValues(alpha: .1),
+        'Real discount',
+        'We saw it selling for ${rupees(ref)} before the sale.',
+      ),
+      'd' => (
+        Icons.trending_down_rounded,
+        r.pink,
+        r.soft,
+        'Price dropped further',
+        'It was ${rupees(ref)} earlier in this sale.',
+      ),
+      'l' => (
+        Icons.south_rounded,
+        r.green,
+        r.green.withValues(alpha: .1),
+        'Lowest price we\'ve seen',
+        'Tracked for more than 2 weeks.',
+      ),
+      _ => (
+        Icons.query_stats_rounded,
+        r.muted,
+        r.field,
+        'Price check',
+        'We track this item\'s price over time to show if its discount is real.',
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: fg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: d.checkKind == null ? r.ink : fg,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: TextStyle(fontSize: 12.5, color: r.ink, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// One line under the price saying what the brand's site says right now.
   Widget _stockLine(BuildContext context, String brand, Deal d) {
     final r = RC.of(context);
@@ -1798,6 +1898,12 @@ class _FilterSheetState extends State<FilterSheet> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      PillChip(
+                        'Last chance',
+                        on: f.lastChance,
+                        onTap: () =>
+                            setState(() => f.lastChance = !f.lastChance),
+                      ),
                       PillChip(
                         'New today',
                         on: f.newOnly,
