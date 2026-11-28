@@ -1,0 +1,13 @@
+name: Probe brands
+# One-off check: which Pakistani clothing brands have a public Shopify feed.
+on:
+  push:
+    branches: [brand-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - run: python tools/probe_brands.py
