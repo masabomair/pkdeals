@@ -206,6 +206,7 @@ class Account extends ChangeNotifier {
     await _doc(u.uid).delete();
     await u.delete();
     FirebaseAnalytics.instance.logEvent(name: 'account_deleted');
+    user = null; // deleted: nothing to save back before signing out
     await signOut();
     return true;
   }
@@ -238,7 +239,22 @@ class Account extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    // send the latest saved items and alerts to the account first, so
+    // nothing saved just before signing out is lost
+    final u = user;
+    if (ready && u != null) {
+      try {
+        await _doc(u.uid).set({
+          'saved': Prefs.savedJson.take(200).toList(),
+          'favBrands': Prefs.favBrands.toList(),
+          'lastSeen': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
     await FirebaseAuth.instance.signOut();
+    user = null;
+    await Prefs.clearAccountData();
+    notifyListeners();
     if (!kIsWeb && _gsiReady) {
       try {
         await GoogleSignIn.instance

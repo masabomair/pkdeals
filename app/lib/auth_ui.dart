@@ -103,7 +103,16 @@ class _AccountCardState extends State<AccountCard> {
               tooltip: 'Account options',
               icon: Icon(Icons.more_vert, color: r.ink),
               onSelected: (v) {
-                if (v == 'out') Account.i.signOut();
+                if (v == 'out') {
+                  Account.i.signOut().then((_) {
+                    if (context.mounted) {
+                      _toast(
+                        context,
+                        'Signed out. Your saved items and alerts are kept in your account.',
+                      );
+                    }
+                  });
+                }
                 if (v == 'delete') confirmDeleteAccount(context);
               },
               itemBuilder: (_) => [

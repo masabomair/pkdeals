@@ -253,6 +253,15 @@ class Prefs {
           .map((e) => jsonDecode(e) as Map<String, dynamic>)
           .toList();
 
+  /// On sign-out: remove the account's saved items and followed brands from
+  /// this phone (they stay in the account and come back on sign-in), so the
+  /// next person using the phone doesn't see them or get their alerts.
+  static Future<void> clearAccountData() async {
+    await _p.remove('saved');
+    await _p.remove('favBrands');
+    onChanged?.call(); // unsubscribes the push topics
+  }
+
   /// Adds what the account has to what this device has (nothing is removed).
   static Future<void> mergeFromAccount(
     List<Map<String, dynamic>> saved,
