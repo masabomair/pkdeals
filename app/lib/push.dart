@@ -5,6 +5,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account.dart';
 import 'alerts.dart';
 import 'data.dart';
+import 'inbox.dart';
+
+/// Runs when a push arrives while the app is in the background or closed.
+/// Android shows the notification itself; this only adds it to the inbox.
+@pragma('vm:entry-point')
+Future<void> _onBackgroundPush(RemoteMessage m) async {
+  final n = m.notification;
+  if (n == null) return;
+  await Inbox.add(
+    n.title ?? 'Sale Mela',
+    n.body ?? '',
+    m.data['brand'] as String? ?? '',
+  );
+}
 
 /// Push alerts (Firebase Cloud Messaging).
 ///
@@ -24,6 +38,7 @@ class Push {
     try {
       final fm = FirebaseMessaging.instance;
       await Alerts.ensureChannel();
+      FirebaseMessaging.onBackgroundMessage(_onBackgroundPush);
 
       // app open: Android doesn't show push notifications itself, so show it
       FirebaseMessaging.onMessage.listen((m) {

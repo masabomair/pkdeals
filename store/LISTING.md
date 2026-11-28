@@ -86,7 +86,7 @@ Sale Mela is independent and not affiliated with, endorsed by or sponsored by an
 | Personal info → User IDs | Yes | Optional (only with sign-in) | Account management |
 | Photos → profile photo URL from Google | No (only a link is stored, not a photo) | | |
 | App activity → App interactions | Yes | Required | Analytics |
-| App activity → Other user-generated content (saved items, followed brands) | Yes | Optional (only with sign-in) | App functionality |
+| App activity → Other user-generated content (saved items, followed brands; problem reports with an optional note) | Yes | Optional (sign-in, or sending a report) | App functionality |
 | Device or other IDs | Yes | Required | Analytics, push notifications |
 | Location | No | | |
 | Financial info, contacts, messages, health | No | | |

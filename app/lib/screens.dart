@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'account.dart';
@@ -10,6 +12,10 @@ import 'alerts.dart';
 import 'auth_ui.dart';
 import 'data.dart';
 import 'search.dart';
+import 'inbox.dart';
+import 'inbox_screen.dart';
+import 'onboarding.dart';
+import 'report.dart' show contactEmail;
 import 'ui.dart';
 
 // ---------------------------------------------------------------- deals (home + brand page)
@@ -203,14 +209,7 @@ class _DealsScreenState extends State<DealsScreen> {
                   actions: [
                     _filterButton(r, s),
                     if (_home)
-                      IconButton(
-                        tooltip: 'Sale alerts',
-                        onPressed: widget.onAlerts,
-                        icon: Icon(
-                          Icons.notifications_none_rounded,
-                          color: r.ink,
-                        ),
-                      )
+                      const InboxBell()
                     else
                       IconButton(
                         tooltip: 'Open ${widget.brand!.name} website',
@@ -231,10 +230,7 @@ class _DealsScreenState extends State<DealsScreen> {
                   SliverToBoxAdapter(child: _brandStrip(r, live)),
                 SliverToBoxAdapter(child: _resultsHead(r, list.length)),
                 if (s.deals.isEmpty && s.loading)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const DealGridSkeleton()
                 else if (s.deals.isEmpty && s.error != null)
                   SliverFillRemaining(
                     hasScrollBody: false,
@@ -893,10 +889,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
                   child: _errorView(r, s),
                 )
               else if (s.brands.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const BrandListSkeleton()
               else ...[
                 if (on.isNotEmpty)
                   SliverToBoxAdapter(
@@ -1104,6 +1097,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
+    Widget tile(
+      IconData icon,
+      String title, {
+      String? subtitle,
+      VoidCallback? onTap,
+      IconData? trailing = Icons.chevron_right,
+    }) => ListTile(
+      leading: Icon(icon, color: r.ink),
+      title: Text(
+        title,
+        style: TextStyle(fontWeight: FontWeight.w600, color: r.ink),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: TextStyle(color: r.muted, fontSize: 12.5)),
+      trailing: trailing == null
+          ? null
+          : Icon(trailing, size: 18, color: r.muted),
+      onTap: onTap,
+    );
+    Widget line() => Divider(height: 1, color: r.line);
+    void toast(String m) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    const shopFor = {
+      'All': 'Everyone',
+      'Women': 'Women',
+      'Men': 'Men',
+      'Kids': 'Kids',
+    };
+    final favCount = Prefs.favBrands.length;
+
     return Scaffold(
       body: Centered(
         child: CustomScrollView(
@@ -1124,6 +1148,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: AccountCard(),
                 ),
               ),
+            SliverToBoxAdapter(
+              child: group('Your preferences', [
+                tile(
+                  Icons.tune_rounded,
+                  'Edit preferences',
+                  subtitle:
+                      'Shopping for ${shopFor[Prefs.gender] ?? 'Everyone'} · '
+                      '$favCount ${favCount == 1 ? 'brand' : 'brands'} followed',
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        fullscreenDialog: true,
+                        builder: (_) => const Onboarding(),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ]),
+            ),
             SliverToBoxAdapter(
               child: group('Appearance', [
                 Padding(
@@ -1210,6 +1254,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   },
                 ),
                 if (!kIsWeb) ...[
+                  line(),
+                  SwitchListTile(
+                    value: Prefs.savedAlertsOn,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: r.pink,
+                    secondary: Icon(Icons.favorite_border, color: r.ink),
+                    title: Text(
+                      'Saved item alerts',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: r.ink,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Price dropped, back in stock, or one size left',
+                      style: TextStyle(color: r.muted, fontSize: 12.5),
+                    ),
+                    onChanged: (v) async {
+                      if (v) await Alerts.askPermission();
+                      await Prefs.setSavedAlertsOn(v);
+                      setState(() {});
+                    },
+                  ),
                   Divider(height: 1, color: r.line),
                   ListTile(
                     leading: Icon(Icons.campaign_outlined, color: r.ink),
@@ -1237,6 +1304,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       );
+                    },
+                  ),
+                ],
+              ]),
+            ),
+            SliverToBoxAdapter(
+              child: group('Help', [
+                tile(
+                  Icons.mail_outline,
+                  'Contact us',
+                  subtitle: contactEmail,
+                  trailing: Icons.open_in_new,
+                  onTap: () => launchUrl(
+                    Uri(
+                      scheme: 'mailto',
+                      path: contactEmail,
+                      query: 'subject=${Uri.encodeComponent('Sale Mela')}',
+                    ),
+                  ),
+                ),
+                line(),
+                tile(
+                  Icons.ios_share_rounded,
+                  'Share Sale Mela',
+                  subtitle: 'Send the app to friends and family',
+                  onTap: () => SharePlus.instance.share(
+                    ShareParams(
+                      text:
+                          'Every sale from Pakistani clothing brands in one app: '
+                          'https://masabomair.github.io/pkdeals/',
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            SliverToBoxAdapter(
+              child: group('Data on this ${kIsWeb ? 'browser' : 'phone'}', [
+                tile(
+                  Icons.history,
+                  'Clear recent searches',
+                  trailing: null,
+                  onTap: () async {
+                    await Prefs.clearRecentSearches();
+                    toast('Recent searches cleared.');
+                  },
+                ),
+                if (!Account.i.signedIn) ...[
+                  line(),
+                  tile(
+                    Icons.delete_outline,
+                    'Clear saved items and alerts',
+                    subtitle:
+                        'Removes saved items, followed brands and notifications from this ${kIsWeb ? 'browser' : 'phone'}',
+                    trailing: null,
+                    onTap: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: const Text('Clear everything?'),
+                          content: Text(
+                            'Your ${Prefs.saved.length} saved items and $favCount followed brands '
+                            'will be removed. This can\'t be undone.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(c, false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: r.pink,
+                              ),
+                              onPressed: () => Navigator.pop(c, true),
+                              child: const Text('Clear'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
+                      await Prefs.resetGuestData();
+                      await Inbox.clear();
+                      if (!mounted) return;
+                      setState(() {});
+                      toast('Cleared. Saved items and alerts are gone.');
                     },
                   ),
                 ],
@@ -1287,6 +1438,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       'https://masabomair.github.io/pkdeals/privacy.html',
                     ),
                     mode: LaunchMode.externalApplication,
+                  ),
+                ),
+                line(),
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (_, snap) => tile(
+                    Icons.info_outline,
+                    'Version',
+                    subtitle: snap.data == null
+                        ? '…'
+                        : '${snap.data!.version} (${snap.data!.buildNumber})',
+                    trailing: null,
                   ),
                 ),
                 Padding(

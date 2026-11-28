@@ -1,11 +1,30 @@
 rules_version = '2';
 // Paste this into Firebase console → Firestore Database → Rules → Publish.
 // Each signed-in person can read and write only their own record.
-// You (the owner) see everyone's records in the Firebase console.
+// Anyone (guests too) can send a problem report about a product, but nobody
+// can read, change or delete reports from the app.
+// You (the owner) see everything in the Firebase console.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /reports/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+            ['deal', 'brand', 'title', 'url', 'price', 'reason', 'note',
+             'uid', 'platform', 'createdAt'])
+        && request.resource.data.reason in
+            ['price', 'soldout', 'category', 'broken', 'other']
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 300
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 300
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 600
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.uid == null
+            || request.resource.data.uid == request.auth.uid);
+      allow read, update, delete: if false;
     }
   }
 }

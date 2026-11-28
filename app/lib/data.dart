@@ -212,6 +212,13 @@ class Store extends ChangeNotifier {
       deals = parsed;
       dealById = {for (final d in parsed) d.id: d};
       updated = DateTime.tryParse(b['generated'] ?? '');
+      // the background check names brands in saved-item alerts
+      SharedPreferences.getInstance().then(
+        (p) => p.setString(
+          'brandNames',
+          jsonEncode({for (final x in list) x.id: x.name}),
+        ),
+      );
     } catch (e) {
       error = e;
     }
@@ -233,8 +240,36 @@ class Store extends ChangeNotifier {
 /// Favourite brands, saved items and settings, kept on the phone.
 class Prefs {
   static late SharedPreferences _p;
-  static Future<void> init() async =>
-      _p = await SharedPreferences.getInstance();
+  static Future<void> init() async {
+    _p = await SharedPreferences.getInstance();
+    // people who used the app before first-run setup existed skip it
+    if (!_p.containsKey('onboarded') &&
+        (_p.containsKey('lastSnapshot') ||
+            _p.containsKey('saved') ||
+            _p.containsKey('favBrands'))) {
+      await _p.setBool('onboarded', true);
+    }
+  }
+
+  /// First-run setup finished (or skipped).
+  static bool get onboarded => _p.getBool('onboarded') ?? false;
+  static Future<void> setOnboarded() => _p.setBool('onboarded', true);
+
+  /// Price-drop / back-in-stock / last-size alerts for saved items.
+  static bool get savedAlertsOn => _p.getBool('savedAlertsOn') ?? true;
+  static Future<void> setSavedAlertsOn(bool v) =>
+      _p.setBool('savedAlertsOn', v);
+
+  /// Guest reset: saved items, followed brands, what the alert checks
+  /// remember, and recent searches.
+  static Future<void> resetGuestData() async {
+    for (final k in ['savedState', 'recent', 'inbox']) {
+      await _p.remove(k);
+    }
+    await clearAccountData();
+  }
+
+  static Future<void> clearRecentSearches() => _p.remove('recent');
 
   static Set<String> get favBrands =>
       (_p.getStringList('favBrands') ?? const []).toSet();

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'data.dart';
 import 'live.dart';
+import 'report.dart';
 import 'viewer.dart';
 
 /// Content never gets wider than this on big screens; it is centred instead.
@@ -555,23 +556,10 @@ class DealGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width.clamp(0.0, maxContentWidth);
-    final cols = w > 1100
-        ? 5
-        : w > 840
-        ? 4
-        : w > 600
-        ? 3
-        : 2;
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       sliver: SliverGrid(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          mainAxisSpacing: 18,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.5,
-        ),
+        gridDelegate: _gridShape(context),
         delegate: SliverChildBuilderDelegate(
           (c, i) => DealCard(
             deal: deals[i],
@@ -579,6 +567,144 @@ class DealGrid extends StatelessWidget {
             onSavedChanged: onSavedChanged,
           ),
           childCount: deals.length < limit ? deals.length : limit,
+        ),
+      ),
+    );
+  }
+}
+
+SliverGridDelegate _gridShape(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width.clamp(0.0, maxContentWidth);
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: w > 1100
+        ? 5
+        : w > 840
+        ? 4
+        : w > 600
+        ? 3
+        : 2,
+    mainAxisSpacing: 18,
+    crossAxisSpacing: 12,
+    childAspectRatio: 0.5,
+  );
+}
+
+// ---------------------------------------------------------------- loading placeholders
+
+/// Gently pulses its child while something loads.
+class Shimmer extends StatefulWidget {
+  final Widget child;
+  const Shimmer({super.key, required this.child});
+  @override
+  State<Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(
+      begin: .45,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+    child: widget.child,
+  );
+}
+
+/// A grey bar standing in for a line of text.
+class SkeletonBar extends StatelessWidget {
+  final double width, height;
+  const SkeletonBar({super.key, required this.width, this.height = 11});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: RC.of(context).field,
+      borderRadius: BorderRadius.circular(6),
+    ),
+  );
+}
+
+/// Placeholder grid shaped like deal cards, shown while deals load.
+class DealGridSkeleton extends StatelessWidget {
+  const DealGridSkeleton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final r = RC.of(context);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      sliver: SliverGrid(
+        gridDelegate: _gridShape(context),
+        delegate: SliverChildBuilderDelegate(
+          (c, i) => Shimmer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: r.field,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                const SkeletonBar(width: 56, height: 9),
+                const SizedBox(height: 7),
+                const SkeletonBar(width: double.infinity),
+                const SizedBox(height: 7),
+                const SkeletonBar(width: 90, height: 14),
+                const SizedBox(height: 7),
+                const SkeletonBar(width: 70, height: 9),
+              ],
+            ),
+          ),
+          childCount: 6,
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder rows shaped like the brand list.
+class BrandListSkeleton extends StatelessWidget {
+  const BrandListSkeleton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final r = RC.of(context);
+    return SliverList.builder(
+      itemCount: 8,
+      itemBuilder: (c, i) => Shimmer(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              CircleAvatar(radius: 22, backgroundColor: r.field),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBar(width: 130, height: 13),
+                    SizedBox(height: 8),
+                    SkeletonBar(width: 90, height: 10),
+                  ],
+                ),
+              ),
+              const SkeletonBar(width: 64, height: 30),
+            ],
+          ),
         ),
       ),
     );
@@ -977,6 +1103,23 @@ class _ProductSheetState extends State<ProductSheet> {
                 ? 'Stock and price checked on $brand\'s site just now.'
                 : 'Price checked ${ago(Store.i.updated)}. Check the final price on $brand\'s site.',
             style: TextStyle(fontSize: 12, color: r.muted),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: r.muted,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => reportProblem(context, d),
+              icon: const Icon(Icons.flag_outlined, size: 17),
+              label: const Text(
+                'Report a problem',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+            ),
           ),
         ],
       ),

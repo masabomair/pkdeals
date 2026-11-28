@@ -9,11 +9,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'data.dart';
+import 'inbox.dart';
+import 'live.dart';
 
 /// One notification to show.
 class SaleAlert {
   final String brandId, title, body;
-  const SaleAlert(this.brandId, this.title, this.body);
+
+  /// What tapping opens: a brand id, or `deal:<id>` for a saved item.
+  final String open;
+  const SaleAlert(this.brandId, this.title, this.body, {String? open})
+    : open = open ?? brandId;
   @override
   String toString() => '$title — $body';
 }
@@ -70,6 +76,60 @@ List<SaleAlert> saleChanges(
   return out;
 }
 
+/// What the hourly check remembers about a saved item.
+Map<String, dynamic> itemStateOf(LiveInfo l) => {
+  'ok': l.inStock && l.onSale,
+  'p': l.price,
+  'n': l.sizes.length,
+};
+
+/// Pure rule for one saved item: compares what the brand's site said last
+/// time with what it says now. The first check of an item only records it.
+///
+/// - back in stock (and still on sale)
+/// - the sale price dropped further
+/// - only one size is left (there were more before)
+SaleAlert? itemChange(
+  Map<String, dynamic>? old,
+  LiveInfo now,
+  Deal d,
+  String brand,
+) {
+  if (old == null) return null;
+  final ok = now.inStock && now.onSale;
+  if (!ok || now.price == null) return null;
+  final wasOk = old['ok'] == true;
+  final oldPrice = old['p'] as int?;
+  final oldSizes = (old['n'] ?? 0) as int;
+  final open = 'deal:${d.id}';
+  final off = now.off ?? d.off;
+  if (!wasOk) {
+    return SaleAlert(
+      d.brand,
+      'Back in stock: ${d.title}',
+      'Saved item is available again at $brand, now ${rupees(now.price!)} ($off% off).',
+      open: open,
+    );
+  }
+  if (oldPrice != null && now.price! < oldPrice) {
+    return SaleAlert(
+      d.brand,
+      'Price dropped: ${d.title}',
+      'Now ${rupees(now.price!)}, was ${rupees(oldPrice)}. $off% off at $brand.',
+      open: open,
+    );
+  }
+  if (oldSizes > 1 && now.sizes.length == 1) {
+    return SaleAlert(
+      d.brand,
+      'Only 1 size left: ${d.title}',
+      'Size ${now.sizes.first} is the last one in stock at $brand. Tap to see it.',
+      open: open,
+    );
+  }
+  return null;
+}
+
 Map<String, dynamic> snapshotOf(List<Map<String, dynamic>> brands) => {
   for (final b in brands)
     b['id'] as String: {
@@ -86,8 +146,9 @@ class Alerts {
   static const _task = 'check-sales';
   static final _notes = FlutterLocalNotificationsPlugin();
 
-  /// Set by the app: opens a brand's deals when its notification is tapped.
-  static void Function(String brandId)? onOpenBrand;
+  /// Set by the app: opens what a tapped notification is about (a brand id,
+  /// or `deal:<id>` for a saved item).
+  static void Function(String payload)? onOpenBrand;
 
   static Future<void> _initPlugin({bool foreground = false}) =>
       _notes.initialize(
@@ -140,26 +201,32 @@ class Alerts {
   /// One notification per brand: push messages are tagged with the brand id
   /// and shown with id 0, so using the same tag and id here makes a push alert
   /// and a local alert for the same brand replace each other, never pile up.
-  static Future<void> _show(SaleAlert a) => _notes.show(
-    id: 0,
-    title: a.title,
-    body: a.body,
-    notificationDetails: NotificationDetails(
-      android: AndroidNotificationDetails(
-        'sales',
-        'Sale alerts',
-        channelDescription:
-            'When a brand you follow starts a sale or cuts prices further',
-        importance: Importance.high,
-        priority: Priority.high,
-        icon: 'ic_notification',
-        color: const Color(0xFFD4246B),
-        styleInformation: const DefaultStyleInformation(true, true),
-        tag: a.brandId.isEmpty ? 'salemela' : a.brandId,
+  /// Saved-item alerts get their own channel and one notification per item.
+  static Future<void> _show(SaleAlert a, {bool record = true}) async {
+    final item = a.open.startsWith('deal:');
+    await _notes.show(
+      id: item ? a.open.hashCode & 0x7fffffff : 0,
+      title: a.title,
+      body: a.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          item ? 'saved' : 'sales',
+          item ? 'Saved item alerts' : 'Sale alerts',
+          channelDescription: item
+              ? 'When a saved item drops in price, is back in stock or has one size left'
+              : 'When a brand you follow starts a sale or cuts prices further',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: 'ic_notification',
+          color: const Color(0xFFD4246B),
+          styleInformation: const DefaultStyleInformation(true, true),
+          tag: item ? 'item' : (a.brandId.isEmpty ? 'salemela' : a.brandId),
+        ),
       ),
-    ),
-    payload: a.brandId,
-  );
+      payload: a.open,
+    );
+    if (record) await Inbox.add(a.title, a.body, a.open);
+  }
 
   /// Shows a push message that arrived while the app was open.
   static Future<void> showPush(String brandId, String title, String body) =>
@@ -218,6 +285,56 @@ class Alerts {
     return msgs;
   }
 
+  /// Asks each brand's site about saved items (up to 30, newest first) and
+  /// notifies about price drops, restocks and last sizes. Runs hourly in
+  /// the background and when the app opens (at most every 40 minutes).
+  static Future<List<SaleAlert>> checkSaved({bool notify = true}) async {
+    if (kIsWeb) return [];
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    if (!(p.getBool('savedAlertsOn') ?? true)) return [];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - (p.getInt('savedCheckedAt') ?? 0) < 40 * 60000) return [];
+    await p.setInt('savedCheckedAt', now);
+
+    final deals = [
+      for (final e in (p.getStringList('saved') ?? const <String>[]).take(30))
+        Deal.fromJson(jsonDecode(e) as Map<String, dynamic>),
+    ];
+    if (deals.isEmpty) return [];
+    final names = Map<String, String>.from(
+      jsonDecode(p.getString('brandNames') ?? '{}') as Map,
+    );
+    final old = Map<String, dynamic>.from(
+      jsonDecode(p.getString('savedState') ?? '{}') as Map,
+    );
+    final fresh = <String, dynamic>{};
+    final out = <SaleAlert>[];
+    for (final d in deals) {
+      final l = await liveCheck(d, fresh: true);
+      if (l == null) {
+        // couldn't tell (no network, not a Shopify store): keep what we knew
+        if (old[d.id] != null) fresh[d.id] = old[d.id];
+        continue;
+      }
+      final a = itemChange(
+        (old[d.id] as Map?)?.cast<String, dynamic>(),
+        l,
+        d,
+        names[d.brand] ?? d.brand,
+      );
+      if (a != null) out.add(a);
+      fresh[d.id] = itemStateOf(l);
+    }
+    await p.setString('savedState', jsonEncode(fresh));
+    if (notify) {
+      for (final a in out) {
+        await _show(a);
+      }
+    }
+    return out;
+  }
+
   /// Shows a real notification right now, using live data of a followed brand
   /// (or the brand with the biggest sale), so people can see alerts work.
   static Future<bool> sendTest() async {
@@ -252,6 +369,7 @@ void callbackDispatcher() {
     try {
       await Alerts._initPlugin();
       await Alerts.check();
+      await Alerts.checkSaved();
     } catch (_) {
       // no network or data not ready; WorkManager tries again next period
     }

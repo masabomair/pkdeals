@@ -38,14 +38,14 @@ final _notSize = RegExp(
 /// instead of at the next data refresh. Returns null when it can't tell
 /// (no network, a non-Shopify brand, or the web version, where browsers
 /// block reading other sites).
-Future<LiveInfo?> liveCheck(Deal d) async {
+Future<LiveInfo?> liveCheck(Deal d, {bool fresh = false}) async {
   if (kIsWeb) return null;
   final uri = Uri.tryParse(d.url);
   if (uri == null ||
       !uri.path.contains('/products/') ||
       uri.path.endsWith('.html'))
     return null;
-  final cached = _cache[d.id];
+  final cached = fresh ? null : _cache[d.id];
   if (cached != null) return cached;
   try {
     final r = await http

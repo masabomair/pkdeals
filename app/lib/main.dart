@@ -4,6 +4,9 @@ import 'account.dart';
 import 'alerts.dart';
 import 'push.dart';
 import 'data.dart';
+import 'inbox.dart';
+import 'onboarding.dart';
+import 'open.dart';
 import 'screens.dart';
 import 'ui.dart';
 
@@ -24,25 +27,14 @@ Future<void> main() async {
   Account.i.init().then((_) => Push.init());
   // record a baseline so alerts only fire for changes after install
   // tapping a sale notification opens that brand's deals
-  Alerts.onOpenBrand = _openBrand;
+  Alerts.onOpenBrand = openPayload;
   // check for sale changes every time the app opens (the background check
   // also runs every hour while the app is closed)
   Alerts.check().catchError((_) => <SaleAlert>[]);
+  // and ask brands' sites about saved items (price drops, restocks)
+  Alerts.checkSaved().catchError((_) => <SaleAlert>[]);
+  Inbox.refreshUnread();
   runApp(const SaleMela());
-}
-
-final navigatorKey = GlobalKey<NavigatorState>();
-
-Future<void> _openBrand(String id) async {
-  // wait (up to 15 s) for the deals to load, then open the brand page
-  for (var i = 0; i < 30 && Store.i.brandById[id] == null; i++) {
-    await Future.delayed(const Duration(milliseconds: 500));
-  }
-  final b = Store.i.brandById[id];
-  if (b == null) return;
-  navigatorKey.currentState?.push(
-    MaterialPageRoute(builder: (_) => DealsScreen(brand: b)),
-  );
 }
 
 /// The chosen theme ('system', 'light' or 'dark'), changed from Profile.
@@ -67,8 +59,26 @@ class SaleMela extends StatelessWidget {
       theme: rangTheme(Brightness.light),
       darkTheme: rangTheme(Brightness.dark),
       navigatorKey: navigatorKey,
-      home: const Shell(),
+      home: const _Start(),
     ),
+  );
+}
+
+/// First run: setup, then the app. Afterwards straight to the app.
+class _Start extends StatefulWidget {
+  const _Start();
+  @override
+  State<_Start> createState() => _StartState();
+}
+
+class _StartState extends State<_Start> {
+  bool _setup = !Prefs.onboarded;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 300),
+    child: _setup
+        ? Onboarding(onDone: () => setState(() => _setup = false))
+        : const Shell(),
   );
 }
 
@@ -86,7 +96,14 @@ class _ShellState extends State<Shell> {
     final pages = IndexedStack(
       index: _tab,
       children: [
-        DealsScreen(onAlerts: () => setState(() => _tab = 1)),
+        // rebuilt after setup is changed from Profile (new "shop for")
+        ValueListenableBuilder<int>(
+          valueListenable: setupRevision,
+          builder: (_, v, _) => DealsScreen(
+            key: ValueKey(v),
+            onAlerts: () => setState(() => _tab = 1),
+          ),
+        ),
         const BrandsScreen(),
         SavedScreen(key: ValueKey(_tab == 2)),
         ProfileScreen(key: ValueKey(_tab == 3), theme: themeChoice),
