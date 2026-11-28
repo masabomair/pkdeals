@@ -928,16 +928,19 @@ class _ProductSheetState extends State<ProductSheet> {
           top: 12 + topInset,
           child: Row(
             children: [
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Rang.ink,
+              // phones: share sits in the bottom bar instead
+              if (widget.wide) ...[
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Rang.ink,
+                  ),
+                  onPressed: () => shareDeal(d, price: price, was: was),
+                  icon: const Icon(Icons.share_outlined),
+                  tooltip: 'Share',
                 ),
-                onPressed: () => shareDeal(d, price: price, was: was),
-                icon: const Icon(Icons.share_outlined),
-                tooltip: 'Share',
-              ),
-              const SizedBox(width: 6),
+                const SizedBox(width: 6),
+              ],
               IconButton.filled(
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white,
@@ -1317,25 +1320,37 @@ class _ProductSheetState extends State<ProductSheet> {
                   const SizedBox(width: 10),
                   saveButton,
                   const SizedBox(width: 8),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: r.pink,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(118, 52),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(52, 52),
+                      padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      textStyle: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                      side: BorderSide(color: r.line, width: 1.4),
+                    ),
+                    onPressed: () => shareDeal(d, price: price, was: was),
+                    child: Icon(Icons.share_outlined, color: r.ink),
+                  ),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'Shop on $brand',
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: r.pink,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(52, 52),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
+                      onPressed: () => launchUrl(
+                        Uri.parse(d.url),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: const Icon(Icons.open_in_new, size: 22),
                     ),
-                    onPressed: () => launchUrl(
-                      Uri.parse(d.url),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Shop'),
                   ),
                 ],
               ),
