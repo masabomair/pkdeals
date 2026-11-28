@@ -798,12 +798,12 @@ Future<void> showProduct(
       ),
     );
   }
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
-    builder: (_) => ProductSheet(deal: d, onSavedChanged: onSavedChanged),
+  // phones: a full-screen page, the photo running up to the top edge
+  return Navigator.of(context).push(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => ProductSheet(deal: d, onSavedChanged: onSavedChanged),
+    ),
   );
 }
 
@@ -825,6 +825,28 @@ class _ProductSheetState extends State<ProductSheet> {
   LiveInfo? live;
   bool checking = !kIsWeb;
   int page = 0;
+
+  /// Width ÷ height of the first photo, so the photo area fits it exactly
+  /// (tall model shots get a tall frame, square flat-lays a square one).
+  double? _ratio;
+  String? _measured;
+
+  void _measure(String url) {
+    if (_measured == url) return;
+    _measured = url;
+    CachedNetworkImageProvider(url)
+        .resolve(ImageConfiguration.empty)
+        .addListener(
+          ImageStreamListener((info, _) {
+            final w = info.image.width, h = info.image.height;
+            if (h <= 0) return;
+            // may arrive during build (photo already cached): wait a frame
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _ratio = w / h);
+            });
+          }, onError: (_, _) {}),
+        );
+  }
 
   @override
   void initState() {
@@ -864,6 +886,8 @@ class _ProductSheetState extends State<ProductSheet> {
       if (d.kind != null && d.kind != 'Other') d.kind!,
       d.gender,
     ];
+    // phones: the page is full screen, so keep buttons below the status bar
+    final topInset = widget.wide ? 0.0 : MediaQuery.paddingOf(context).top;
     Widget image(double height) => Stack(
       children: [
         SizedBox(
@@ -877,13 +901,17 @@ class _ProductSheetState extends State<ProductSheet> {
                   onPageChanged: (i) => setState(() => page = i),
                   itemBuilder: (_, i) => GestureDetector(
                     onTap: () => openViewer(context, images, start: i),
-                    child: DealImage(images[i], cacheWidth: 900),
+                    child: DealImage(
+                      images[i],
+                      cacheWidth: 900,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
         ),
         Positioned(
           right: 12,
-          top: 12,
+          top: 12 + topInset,
           child: Row(
             children: [
               IconButton.filled(
@@ -941,7 +969,7 @@ class _ProductSheetState extends State<ProductSheet> {
             ),
           ),
         ),
-        Positioned(left: 14, top: 14, child: OffBadge(d.off)),
+        Positioned(left: 14, top: 14 + topInset, child: OffBadge(d.off)),
         if (d.isNew)
           const Positioned(left: 14, bottom: 14, child: Tag('NEW TODAY')),
       ],
@@ -981,39 +1009,41 @@ class _ProductSheetState extends State<ProductSheet> {
               height: 1.25,
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                rupees(price),
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: r.ink,
+          if (widget.wide) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  rupees(price),
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: r.ink,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                rupees(was),
-                style: TextStyle(
-                  fontSize: 15,
-                  color: r.muted,
-                  decoration: TextDecoration.lineThrough,
+                const SizedBox(width: 10),
+                Text(
+                  rupees(was),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: r.muted,
+                    decoration: TextDecoration.lineThrough,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'You save ${rupees(was - price)}',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: r.green,
-              fontSize: 14,
+              ],
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              'You save ${rupees(was - price)}',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: r.green,
+                fontSize: 14,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           _stockLine(context, brand, d),
           const SizedBox(height: 16),
@@ -1124,7 +1154,7 @@ class _ProductSheetState extends State<ProductSheet> {
         ],
       ),
     );
-    final actions = SafeArea(
+    final wideActions = SafeArea(
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -1192,6 +1222,109 @@ class _ProductSheetState extends State<ProductSheet> {
         ),
       ),
     );
+    final saveButton = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(52, 52),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        side: BorderSide(color: r.line, width: 1.4),
+      ),
+      onPressed: () async {
+        await Prefs.toggleSaved(d);
+        setState(() {});
+        widget.onSavedChanged?.call();
+      },
+      child: Icon(
+        saved ? Icons.favorite : Icons.favorite_border,
+        color: saved ? r.pink : r.ink,
+      ),
+    );
+    // phone: price stays pinned at the bottom next to Save and Shop
+    final actions = widget.wide
+        ? wideActions
+        : SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                color: r.bg,
+                border: Border(top: BorderSide(color: r.line)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            rupees(price),
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: r.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: plain(was),
+                                  style: TextStyle(
+                                    color: r.muted,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: '  Save ${plain(was - price)}',
+                                  style: TextStyle(
+                                    color: r.green,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  saveButton,
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: r.pink,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(118, 52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    onPressed: () => launchUrl(
+                      Uri.parse(d.url),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('Shop'),
+                  ),
+                ],
+              ),
+            ),
+          );
     if (widget.wide) {
       // laptop / PC: photo on the left, details and buttons on the right
       final height = (h * 0.86).clamp(420.0, 720.0);
@@ -1215,16 +1348,19 @@ class _ProductSheetState extends State<ProductSheet> {
         ),
       );
     }
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: h * 0.92),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    // the photo area takes the photo's own shape: never cut off, no empty
+    // bars (until the photo loads, a 3:4 frame)
+    if (images.isNotEmpty) _measure(images.first);
+    final w = MediaQuery.sizeOf(context).width;
+    final photoHeight = (w / (_ratio ?? 0.75)).clamp(w * 0.6, h * 0.78);
+    return Scaffold(
+      backgroundColor: r.bg,
+      body: Column(
         children: [
-          Flexible(
+          Expanded(
             child: ListView(
-              shrinkWrap: true,
               padding: EdgeInsets.zero,
-              children: [image(h * 0.46), info],
+              children: [image(photoHeight + topInset), info],
             ),
           ),
           actions,
