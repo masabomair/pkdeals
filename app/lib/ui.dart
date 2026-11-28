@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
 import 'live.dart';
 import 'report.dart';
+import 'taste.dart';
 import 'viewer.dart';
 
 /// Content never gets wider than this on big screens; it is centred instead.
@@ -863,6 +864,7 @@ class _ProductSheetState extends State<ProductSheet> {
   @override
   void initState() {
     super.initState();
+    Taste.opened(widget.deal); // a small hint about taste
     liveCheck(widget.deal).then((v) {
       if (!mounted) return;
       setState(() {

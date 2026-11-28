@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -12,6 +13,8 @@ import 'alerts.dart';
 import 'auth_ui.dart';
 import 'data.dart';
 import 'search.dart';
+import 'swipe.dart';
+import 'taste.dart';
 import 'inbox.dart';
 import 'inbox_screen.dart';
 import 'onboarding.dart';
@@ -30,6 +33,7 @@ class _Tile {
 void _setIn<T>(Set<T> s, T v, bool on) => on ? s.add(v) : s.remove(v);
 
 const _shortSort = {
+  SortBy.forYou: 'For you',
   SortBy.off: 'Discount',
   SortBy.saving: 'Most saved',
   SortBy.low: 'Price: low',
@@ -98,7 +102,10 @@ class DealsScreen extends StatefulWidget {
 class _DealsScreenState extends State<DealsScreen> {
   late final Filters f = Filters()
     ..gender = widget.brand == null ? Prefs.gender : 'All'
-    ..brand = widget.brand?.id;
+    ..brand = widget.brand?.id
+    // each person's Home in their own order, once the app knows their taste
+    ..sort = widget.brand == null && Taste.ready ? SortBy.forYou : SortBy.off;
+  List<Deal>? _deck; // today's picks (built once)
   final _search = TextEditingController();
   Timer? _debounce;
   int _limit = 60;
@@ -242,6 +249,8 @@ class _DealsScreenState extends State<DealsScreen> {
                 ),
                 if (browsing && live.isNotEmpty)
                   SliverToBoxAdapter(child: _brandStrip(r, live)),
+                if (browsing && s.deals.isNotEmpty && !Taste.doneToday)
+                  SliverToBoxAdapter(child: _picksCard(r)),
                 if (dropped.isNotEmpty)
                   SliverToBoxAdapter(child: _justDropped(r, dropped)),
                 SliverToBoxAdapter(child: _resultsHead(r, list.length)),
@@ -487,6 +496,96 @@ class _DealsScreenState extends State<DealsScreen> {
     );
   }
 
+  /// "Your 10 picks for today": opens the swipe deck.
+  Widget _picksCard(RC r) {
+    final deck = _deck ??= Taste.dailyDeck(Store.i.deals, f.gender);
+    if (deck.isEmpty) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+      child: Material(
+        color: r.soft,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => openTodaysPicks(context, deck),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 78,
+                  height: 64,
+                  child: Stack(
+                    children: [
+                      for (var k = min(2, deck.length - 1); k >= 0; k--)
+                        Positioned(
+                          left: k * 16.0,
+                          top: k * 3.0,
+                          child: Transform.rotate(
+                            angle: (k - 1) * .12,
+                            child: Container(
+                              width: 44,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: r.bg, width: 2),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: DealImage(deck[k].image, cacheWidth: 150),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Your ${deck.length} picks for today',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: r.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        Taste.ready
+                            ? 'Swipe right on what you like'
+                            : 'Swipe a few, and Home learns your style',
+                        style: TextStyle(color: r.muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: r.pink,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Swipe',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Items that went on sale in the last few hours, with how long ago.
   Widget _justDropped(RC r, List<Deal> items) {
     String when(int m) => m < 1
@@ -704,9 +803,13 @@ class _DealsScreenState extends State<DealsScreen> {
   );
 
   Widget _resultsHead(RC r, int n) {
-    final title = f.query.isNotEmpty || f.count > 0 || f.gender != 'All'
+    final title = f.query.isNotEmpty || f.count > 0
         ? '${plain(n)} deals'
-        : (_home ? 'Biggest drops' : '${plain(n)} deals');
+        : _home && f.sort == SortBy.forYou
+        ? 'Picked for you'
+        : _home && f.gender == 'All'
+        ? 'Biggest drops'
+        : '${plain(n)} deals';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
       child: Row(
@@ -1520,6 +1623,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (ok != true) return;
                       await Prefs.resetGuestData();
                       await Inbox.clear();
+                      await Taste.clear();
                       if (!mounted) return;
                       setState(() {});
                       toast('Cleared. Saved items and alerts are gone.');

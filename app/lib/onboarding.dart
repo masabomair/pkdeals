@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'alerts.dart';
 import 'data.dart';
+import 'swipe.dart';
+import 'taste.dart';
 import 'ui.dart';
 
 /// Bumped when setup is finished again from Profile, so Home picks up the
@@ -31,7 +33,10 @@ class _OnboardingState extends State<Onboarding> {
   late final _pages = PageController(initialPage: _page);
   late String _gender = Prefs.gender;
 
-  int get _count => _notifyStep ? 4 : 3;
+  int get _count => _notifyStep ? 5 : 4;
+  static const _deckPage = 2;
+  List<Deal>? _deck; // built when the deck page opens
+  int? _liked; // set when the deck is finished
 
   @override
   void initState() {
@@ -120,10 +125,15 @@ class _OnboardingState extends State<Onboarding> {
                   child: PageView(
                     controller: _pages,
                     physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: (i) => setState(() => _page = i),
+                    onPageChanged: (i) => setState(() {
+                      _page = i;
+                      // build the deck for the chosen "shop for"
+                      if (i == _deckPage && _liked == null) _deck = null;
+                    }),
                     children: [
                       _welcome(),
                       _who(r),
+                      _swipe(r),
                       _brands(r),
                       if (_notifyStep) _notify(r),
                     ],
@@ -140,6 +150,7 @@ class _OnboardingState extends State<Onboarding> {
 
   Widget _bottom(RC r, bool welcome) {
     final last = _page >= _count - 1;
+    final deckOpen = _page == _deckPage && _liked == null;
     final label = welcome
         ? 'Get started'
         : last
@@ -168,29 +179,41 @@ class _OnboardingState extends State<Onboarding> {
             ],
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Rang.pink,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
+          // the deck has its own buttons: just offer to skip it
+          if (deckOpen)
+            TextButton(
+              onPressed: _next,
+              child: Text(
+                'Skip this step',
+                style: TextStyle(color: r.muted, fontWeight: FontWeight.w600),
               ),
-              onPressed: () async {
-                if (last && _notifyStep && !_rerun)
-                  await Alerts.askPermission();
-                _next();
-              },
-              child: Text(label),
+            )
+          else if (_page == _deckPage)
+            const SizedBox(height: 48)
+          else
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Rang.pink,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                onPressed: () async {
+                  if (last && _notifyStep && !_rerun)
+                    await Alerts.askPermission();
+                  _next();
+                },
+                child: Text(label),
+              ),
             ),
-          ),
           if (last && _notifyStep && !_rerun)
             TextButton(
               onPressed: _finish,
@@ -356,6 +379,33 @@ class _OnboardingState extends State<Onboarding> {
                   ),
                 ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _swipe(RC r) {
+    if (_liked != null) {
+      return TunedView(liked: _liked!, button: 'Next', onDone: _next);
+    }
+    if (_deck == null && Store.i.deals.isNotEmpty) {
+      _deck = Taste.starterDeck(Store.i.deals, _gender);
+    }
+    return Column(
+      children: [
+        _title(
+          r,
+          'Swipe to show your style',
+          'Right if you like it, left if not. Your Home will show more of what you like.',
+        ),
+        Expanded(
+          child: SwipeDeck(
+            deals: _deck ?? const [],
+            onFinished: (n) async {
+              await Taste.markDoneToday();
+              if (mounted) setState(() => _liked = n);
+            },
           ),
         ),
       ],

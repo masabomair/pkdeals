@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import 'data.dart';
 import 'firebase_config.dart';
+import 'taste.dart';
 
 /// Optional sign-in (Google or email) with Firebase.
 ///
@@ -85,6 +86,7 @@ class Account extends ChangeNotifier {
         data['favBrands'] as List? ?? const [],
       );
       await Prefs.mergeFromAccount(remoteSaved, remoteFavs);
+      await Taste.mergeFromAccount(data['taste'] as String?);
       await ref.set({
         'name': u.displayName,
         'email': u.email,
@@ -97,6 +99,7 @@ class Account extends ChangeNotifier {
         if (!snap.exists) 'createdAt': FieldValue.serverTimestamp(),
         'saved': Prefs.savedJson.take(200).toList(),
         'favBrands': Prefs.favBrands.toList(),
+        'taste': Taste.raw,
       }, SetOptions(merge: true));
       FirebaseAnalytics.instance.logLogin(
         loginMethod: u.providerData.isEmpty
@@ -117,6 +120,7 @@ class Account extends ChangeNotifier {
         .set({
           'saved': Prefs.savedJson.take(200).toList(),
           'favBrands': Prefs.favBrands.toList(),
+          'taste': Taste.raw,
           'lastSeen': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true))
         .catchError((e) => debugPrint('push failed: $e'));
@@ -247,6 +251,7 @@ class Account extends ChangeNotifier {
         await _doc(u.uid).set({
           'saved': Prefs.savedJson.take(200).toList(),
           'favBrands': Prefs.favBrands.toList(),
+          'taste': Taste.raw,
           'lastSeen': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       } catch (_) {}
@@ -254,6 +259,7 @@ class Account extends ChangeNotifier {
     await FirebaseAuth.instance.signOut();
     user = null;
     await Prefs.clearAccountData();
+    await Taste.clear(); // the next person on this phone starts fresh
     notifyListeners();
     if (!kIsWeb && _gsiReady) {
       try {

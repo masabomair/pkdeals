@@ -8,11 +8,14 @@ import 'inbox.dart';
 import 'onboarding.dart';
 import 'open.dart';
 import 'screens.dart';
+import 'taste.dart';
 import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Prefs.init();
+  await Taste.init();
+  Taste.onChanged = Account.i.pushPrefs; // taste follows the account
   themeChoice.value = Prefs.theme;
   try {
     await Alerts.init();

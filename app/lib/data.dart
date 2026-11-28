@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'taste.dart';
+
 /// Where the collector publishes its JSON (GitHub Pages).
 /// Override at build time with --dart-define=DATA_URL=...
 const String dataUrl = String.fromEnvironment(
@@ -316,7 +318,12 @@ class Prefs {
       (_p.getStringList('favBrands') ?? const []).toSet();
   static Future<void> toggleFavBrand(String id) async {
     final s = favBrands;
-    s.contains(id) ? s.remove(id) : s.add(id);
+    if (s.contains(id)) {
+      s.remove(id);
+    } else {
+      s.add(id);
+      Taste.followed(id); // following a brand says something about taste
+    }
     await _p.setStringList('favBrands', s.toList());
     onChanged?.call();
   }
@@ -365,6 +372,7 @@ class Prefs {
       list.removeAt(i);
     } else {
       list.insert(0, jsonEncode(d.toJson()));
+      Taste.saved(d); // saving says the most about taste
     }
     await _p.setStringList('saved', list);
     onChanged?.call();
@@ -386,9 +394,10 @@ class Prefs {
 
 // ---------------------------------------------------------------- filters
 
-enum SortBy { off, saving, low, high, newest }
+enum SortBy { forYou, off, saving, low, high, newest }
 
 const sortLabels = {
+  SortBy.forYou: 'For you',
   SortBy.off: 'Biggest discount',
   SortBy.saving: 'Most money saved',
   SortBy.low: 'Price: low to high',
@@ -506,6 +515,9 @@ class Filters {
   List<Deal> apply(List<Deal> all) {
     final out = all.where(matches).toList();
     switch (sort) {
+      case SortBy.forYou:
+        final rank = {for (final d in out) d.id: Taste.rank(d)};
+        out.sort((a, b) => rank[b.id]!.compareTo(rank[a.id]!));
       case SortBy.saving:
         out.sort((a, b) => b.saving.compareTo(a.saving));
       case SortBy.low:
