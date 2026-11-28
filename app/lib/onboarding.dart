@@ -230,7 +230,7 @@ class _OnboardingState extends State<Onboarding> {
 
   Widget _welcome() {
     final s = Store.i;
-    final brands = s.brands.isEmpty ? 38 : s.brands.length;
+    final brands = s.brands.isEmpty ? 70 : s.brands.length;
     Widget point(IconData icon, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(

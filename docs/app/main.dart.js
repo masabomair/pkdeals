@@ -113042,7 +113042,7 @@ return new A.aS(B.Lo,A.cb(r,B.C,B.q,B.G),g)},
 a0O(a,b,c){var s=null,r=a.a,q=A.aa(b,s,s,s,A.az(s,s,r?B.r:B.p,s,s,s,s,s,s,s,s,26,s,s,B.a3,s,1.15,!0,s,s,s,s,s,s,s,s),s,s)
 return new A.aS(B.Lq,A.cb(A.b([q,B.fx,A.aa(c,s,s,s,A.az(s,s,r?B.Q:B.P,s,s,s,s,s,s,s,s,15,s,s,s,s,1.4,!0,s,s,s,s,s,s,s,s),s,s)],t.p),B.aQ,B.q,B.G),s)},
 az_(){var s,r=null,q=$.cO().a.length
-if(q===0)q=38
+if(q===0)q=70
 s=new A.aI7()
 return A.aVM(A.cb(A.b([A.xg(A.ca(22),A.aUN("assets/icon/rounded.png",r,88)),B.Zp,A.aa("SALE MELA",r,r,r,A.bo7().$4$color$fontSize$fontWeight$height(B.i,44,B.a3,1),r,r),B.d3,A.aa("Every sale from "+q+" Pakistani clothing brands, in one place.",r,r,r,B.a15,r,r),B.E9,s.$2(B.N3,"Prices checked with each brand every 20 minutes"),s.$2(B.t1,"Know the moment your favourite brand's sale starts"),s.$2(B.f6,"Save items and hear when their price drops")],t.p),B.aQ,B.q,B.G),B.Lr)},
 az1(a){var s,r,q,p,o,n,m,l,k,j,i,h,g,f=this,e=null,d=f.a0O(a,"Who do you shop for?","Home shows these first. You can switch any time from the top of Home."),c=t.p,b=A.b([],c)

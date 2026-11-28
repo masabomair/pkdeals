@@ -15,15 +15,15 @@ Everything needed for the Play Console. Images are in this folder.
 Sale Mela: Pakistani Sales
 
 **Short description** (80 max)
-Every sale from 38 Pakistani clothing brands in one app, with instant alerts.
+Every sale from 70+ Pakistani clothing brands in one app, with instant alerts.
 
 **Full description**
 Sale Mela puts every clothing sale in Pakistan in one place, so you never miss a discount again.
 
-Browse more than 45,000 discounted items from 38 brands, including Gul Ahmed, Sapphire, Limelight, Alkaram, Beechtree, Outfitters, Sana Safinaz, Maria B, J., Saya, Zeen, Engine, Diners, Bonanza Satrangi, Nishat Linen, Lama, Coco by Zara Shahjahan and many more.
+Browse more than 55,000 discounted items from 70+ brands, including Gul Ahmed, Sapphire, Limelight, Alkaram, Beechtree, Outfitters, Sana Safinaz, Maria B, J., Saya, Zeen, Engine, Diners, Bonanza Satrangi, Nishat Linen, Lama, Coco by Zara Shahjahan and many more.
 
 WHY SALE MELA
-• All sales in one app: no more checking 38 websites
+• All sales in one app: no more checking 70+ websites
 • Biggest discounts first, with the money you save in rupees
 • Alerts within minutes when a brand you follow starts a sale or cuts prices further
 • Live stock check: see sizes in stock and the latest price before you shop
