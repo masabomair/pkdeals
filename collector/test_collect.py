@@ -100,3 +100,25 @@ class SizeTotal(unittest.TestCase):
         p["variants"][1]["available"] = False
         d = to_deal({"id": "lime", "name": "Limelight", "domain": "x.pk"}, p)
         self.assertEqual((d["sizes"], d["size_total"]), (["L"], 3))
+
+
+class KeepTypes(unittest.TestCase):
+    def test_only_listed_product_types_are_kept(self):
+        brand = {**BRAND, "keep_types": ["Girls Apparel"]}
+        toy = {**product(("S", 1999, 3699)), "product_type": "Toys"}
+        dress = {**product(("S", 1999, 3699)), "product_type": "Girls Apparel"}
+        self.assertIsNone(to_deal(brand, toy))
+        self.assertIsNotNone(to_deal(brand, dress))
+
+
+class BeautyWords(unittest.TestCase):
+    def test_garment_named_beauty_stays_clothing(self):
+        from collect import classify
+        for t in ["Girls Polyester Casual Frock Beauty - PINK", "Salt & Sun Graphic Tee",
+                  "Infant Boys Salt & Pepper T-Shirt (Smiley)"]:
+            self.assertNotEqual(classify({"title": t, "product_type": "", "tags": []})[1], "Fragrance & Beauty", t)
+
+    def test_real_beauty_still_beauty(self):
+        from collect import classify
+        for t in ["Be The One Body Mist- Women", "OUD MASHRIQ Perfume"]:
+            self.assertEqual(classify({"title": t, "product_type": "", "tags": []})[1], "Fragrance & Beauty", t)

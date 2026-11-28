@@ -52,6 +52,11 @@ UNSTITCHED_TAGS = {"unstitched", "un-stitched", "unstitch", "ready to stitch", "
 SIZE_OPT = re.compile(r"size|\bage\b|waist", re.I)
 NOT_SIZE_OPT = re.compile(r"colou?r|shade|fabric|material|title|style|piece", re.I)
 DROP = {"Footwear", "Bags & Accessories", "Home"}   # not shown in the app
+# clearly a garment: words like "Beauty" or "Salt" in its name (a frock
+# called "Beauty", a "Salt & Pepper" tee) don't make it a beauty product
+GARMENT = re.compile(r"shirt|\btees?\b|kurta|kurti|\bsuit|frock|pa?jama|pyjama|trouser|jeans|dress|jumpsuit|"
+                     r"co-?ord|romper|sweater|jacket|hoodie|\btops?\b|shalwar|kameez|dupatta|\bpants?\b|"
+                     r"shorts?\b|abaya|waistcoat|sando|nightwear|\b\dpc|\d ?piece", re.I)
 
 # Shade names -> 14 simple colours. Order matters: first match wins
 # ("rani pink" -> Pink, "khaki olive" -> Green, "off white" -> White).
@@ -228,6 +233,8 @@ def classify(p, default_gender="Women"):
 
     for name, rx in NON_CLOTHING:
         if rx.search(main):
+            if name == "Fragrance & Beauty" and GARMENT.search(title):
+                continue
             return gender, name
     # the product's own title decides first, then its type, then exact tags
     # (tags like "hide-fabric" on ready-made items must not count)
@@ -272,6 +279,11 @@ def snapshot(p):
 
 def to_deal(brand, p):
     if JUNK.search(p.get("title") or ""):
+        return None
+    # some shops sell much more than clothes (toys, crockery...): a brand can
+    # list the product types to keep, exactly as the shop names them
+    keep = brand.get("keep_types")
+    if keep and (p.get("product_type") or "").strip() not in keep:
         return None
     best = None
     sizes = []
@@ -396,7 +408,9 @@ def collect_brand(brand):
         return collect_sfcc(brand)
     deals, total, seen, prices = [], 0, set(), {}
     for page in range(1, MAX_PAGES + 1):
-        url = f"https://{brand['domain']}/products.json?limit={PAGE_SIZE}&page={page}"
+        # a brand can be read from one collection (e.g. only its clothing)
+        coll = f"/collections/{brand['collection']}" if brand.get("collection") else ""
+        url = f"https://{brand['domain']}{coll}/products.json?limit={PAGE_SIZE}&page={page}"
         try:
             products = fetch_json(url).get("products", [])
         except urllib.error.HTTPError as e:
