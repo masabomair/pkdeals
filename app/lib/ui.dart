@@ -1339,7 +1339,7 @@ class _ProductSheetState extends State<ProductSheet> {
                       style: FilledButton.styleFrom(
                         backgroundColor: r.pink,
                         foregroundColor: Colors.white,
-                        minimumSize: const Size(52, 52),
+                        minimumSize: const Size(72, 52),
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
