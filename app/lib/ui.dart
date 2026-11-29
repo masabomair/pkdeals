@@ -995,8 +995,21 @@ class _ProductSheetState extends State<ProductSheet> {
           ),
         ),
         Positioned(left: 14, top: 14 + topInset, child: OffBadge(d.off)),
-        if (d.isNew)
-          const Positioned(left: 14, bottom: 14, child: Tag('NEW TODAY')),
+        // compact status on the photo: new, in stock, what the price
+        // history says (tap for details)
+        Positioned(
+          left: 12,
+          right: 60,
+          bottom: 12,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (d.isNew) const Tag('NEW TODAY'),
+              ..._pills(context, brand, d, price),
+            ],
+          ),
+        ),
       ],
     );
     final info = Padding(
@@ -1069,11 +1082,9 @@ class _ProductSheetState extends State<ProductSheet> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
           _stockLine(context, brand, d),
-          const SizedBox(height: 8),
-          _priceCheck(context, d, price),
-          const SizedBox(height: 16),
+          _inflatedNote(context, d, price),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1410,92 +1421,6 @@ class _ProductSheetState extends State<ProductSheet> {
 }
 
 extension on _ProductSheetState {
-  /// What Sale Mela's own price history says about this discount.
-  Widget _priceCheck(BuildContext context, Deal d, int price) {
-    final r = RC.of(context);
-    final ref = d.checkPrice ?? 0;
-    final (
-      IconData icon,
-      Color fg,
-      Color bg,
-      String title,
-      String body,
-    ) = switch (d.checkKind) {
-      'x' => (
-        Icons.warning_amber_rounded,
-        const Color(0xFF9A5B00),
-        const Color(0xFFFFF1D9),
-        'Old price looks inflated',
-        price < ref
-            ? 'Before the sale it sold for ${rupees(ref)}, so the real discount is '
-                  '${((ref - price) * 100 / ref).round()}%, not ${d.off}%.'
-            : 'Before the sale it sold for ${rupees(ref)}. This price is no lower.',
-      ),
-      'r' => (
-        Icons.verified_outlined,
-        r.green,
-        r.green.withValues(alpha: .1),
-        'Real discount',
-        'We saw it selling for ${rupees(ref)} before the sale.',
-      ),
-      'd' => (
-        Icons.trending_down_rounded,
-        r.pink,
-        r.soft,
-        'Price dropped further',
-        'It was ${rupees(ref)} earlier in this sale.',
-      ),
-      'l' => (
-        Icons.south_rounded,
-        r.green,
-        r.green.withValues(alpha: .1),
-        'Lowest price we\'ve seen',
-        'Tracked for more than 2 weeks.',
-      ),
-      _ => (
-        Icons.query_stats_rounded,
-        r.muted,
-        r.field,
-        'Price check',
-        'We track this item\'s price over time to show if its discount is real.',
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: fg),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                    color: d.checkKind == null ? r.ink : fg,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: TextStyle(fontSize: 12.5, color: r.ink, height: 1.35),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// One line under the price saying what the brand's site says right now.
   Widget _stockLine(BuildContext context, String brand, Deal d) {
     final r = RC.of(context);
@@ -1523,47 +1448,158 @@ extension on _ProductSheetState {
       ),
     );
     final lv = live;
-    if (checking) {
-      return Row(
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: r.muted),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'Checking stock on $brand…',
-            style: TextStyle(color: r.muted, fontSize: 13),
-          ),
-        ],
-      );
-    }
-    if (lv == null) return const SizedBox.shrink();
+    // while checking, and when all is well, the pill on the photo says it
+    if (checking || lv == null) return const SizedBox.shrink();
+    Widget spaced(Widget w) =>
+        Padding(padding: const EdgeInsets.only(top: 12), child: w);
     if (!lv.inStock) {
-      return line(
-        Icons.remove_shopping_cart_outlined,
-        'Sold out on $brand\'s site right now.',
-        const Color(0xFFB3261E),
-        const Color(0xFFFDE7E7),
+      return spaced(
+        line(
+          Icons.remove_shopping_cart_outlined,
+          'Sold out on $brand\'s site right now.',
+          const Color(0xFFB3261E),
+          const Color(0xFFFDE7E7),
+        ),
       );
     }
     if (!lv.onSale) {
-      return line(
-        Icons.info_outline,
-        'No longer on sale: back to full price (${rupees(lv.price ?? d.was)}).',
-        const Color(0xFF8A5300),
-        const Color(0xFFFFF1D6),
+      return spaced(
+        line(
+          Icons.info_outline,
+          'No longer on sale: back to full price (${rupees(lv.price ?? d.was)}).',
+          const Color(0xFF8A5300),
+          const Color(0xFFFFF1D6),
+        ),
       );
     }
-    final changed = lv.price != d.price;
-    return line(
-      Icons.check_circle_outline,
-      changed
-          ? 'In stock. Price updated to ${rupees(lv.price!)} just now.'
-          : 'In stock on $brand\'s site.',
-      r.green,
-      r.green.withValues(alpha: .1),
+    // the price moved since the last data round: worth a line
+    if (lv.price != d.price) {
+      return spaced(
+        line(
+          Icons.update,
+          'Price updated to ${rupees(lv.price!)} on $brand\'s site just now.',
+          r.green,
+          r.green.withValues(alpha: .1),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  /// Small status pills on the photo: stock, and a price-history note when
+  /// there is a good one. An inflated old price never gets a pill.
+  List<Widget> _pills(BuildContext context, String brand, Deal d, int price) {
+    final r = RC.of(context);
+    final lv = live;
+    Widget pill(Widget lead, String text, Color fg, String info) =>
+        GestureDetector(
+          onTap: () => showModalBottomSheet(
+            context: context,
+            builder: (c) => Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                      color: fg,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(info, style: TextStyle(color: r.ink, height: 1.4)),
+                ],
+              ),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .95),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                lead,
+                const SizedBox(width: 4),
+                Text(
+                  text,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    const green = Color(0xFF138A55);
+    return [
+      if (checking)
+        pill(
+          const SizedBox(
+            width: 10,
+            height: 10,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              color: Rang.muted,
+            ),
+          ),
+          'Checking stock',
+          Rang.muted,
+          'Sale Mela is asking $brand\'s website whether this is still in stock.',
+        )
+      else if (lv != null && lv.inStock && lv.onSale)
+        pill(
+          const Icon(Icons.check, size: 13, color: green),
+          'In stock',
+          green,
+          'Checked on $brand\'s website just now: in stock and on sale.',
+        ),
+      if (d.checkKind == 'r')
+        pill(
+          const Icon(Icons.verified_outlined, size: 13, color: green),
+          'Price verified',
+          green,
+          'Sale Mela saw this selling for ${rupees(d.checkPrice ?? d.was)} before the sale, '
+              'so the discount is measured from a real price.',
+        )
+      else if (d.checkKind == 'd')
+        pill(
+          const Icon(Icons.south, size: 13, color: Rang.pink),
+          'Price dropped',
+          Rang.pink,
+          'It was ${rupees(d.checkPrice ?? d.was)} earlier in this sale.',
+        )
+      else if (d.checkKind == 'l')
+        pill(
+          const Icon(Icons.star_rounded, size: 13, color: green),
+          'Lowest price',
+          green,
+          'The lowest price Sale Mela has seen for this item in more than 2 weeks of tracking.',
+        ),
+    ];
+  }
+
+  /// Only when the old price looks inflated: a short, factual note.
+  Widget _inflatedNote(BuildContext context, Deal d, int price) {
+    if (d.checkKind != 'x') return const SizedBox.shrink();
+    final r = RC.of(context);
+    final ref = d.checkPrice ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        price < ref
+            ? 'Before the sale this sold for ${rupees(ref)}, so the saving is about '
+                  '${((ref - price) * 100 / ref).round()}% (${rupees(ref - price)}).'
+            : 'Before the sale this sold for ${rupees(ref)}.',
+        style: TextStyle(color: r.muted, fontSize: 12.5, height: 1.4),
+      ),
     );
   }
 }

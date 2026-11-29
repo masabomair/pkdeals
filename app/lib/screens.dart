@@ -176,18 +176,6 @@ class _DealsScreenState extends State<DealsScreen> {
     final list = results;
     final browsing = _home && f.query.isEmpty && f.count == 0;
     final live = s.brands.where((b) => b.hasSale).toList();
-    // went on sale in the last 3 hours, newest first (Home only)
-    final dropped = browsing
-        ? (s.deals
-              .where(
-                (d) =>
-                    d.justDropped &&
-                    d.isClothing &&
-                    (f.gender == 'All' || d.gender == f.gender),
-              )
-              .toList()
-            ..sort((a, b) => (b.seenMin ?? 0).compareTo(a.seenMin ?? 0)))
-        : const <Deal>[];
 
     return Scaffold(
       // the free shopping assistant
@@ -271,8 +259,6 @@ class _DealsScreenState extends State<DealsScreen> {
                   SliverToBoxAdapter(child: _brandStrip(r, live)),
                 if (browsing && s.deals.isNotEmpty && !Taste.doneToday)
                   SliverToBoxAdapter(child: _picksCard(r)),
-                if (dropped.isNotEmpty)
-                  SliverToBoxAdapter(child: _justDropped(r, dropped)),
                 SliverToBoxAdapter(child: _resultsHead(r, list.length)),
                 if (s.deals.isEmpty && s.loading)
                   const DealGridSkeleton()
@@ -601,125 +587,6 @@ class _DealsScreenState extends State<DealsScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  /// Items that went on sale in the last few hours, with how long ago.
-  Widget _justDropped(RC r, List<Deal> items) {
-    String when(int m) => m < 1
-        ? 'Just now'
-        : m < 60
-        ? '$m min ago'
-        : '${m ~/ 60} h ago';
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
-            child: Row(
-              children: [
-                const _LiveDot(),
-                const SizedBox(width: 8),
-                Text(
-                  'Just dropped',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: r.ink,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${plain(items.length)} new',
-                  style: TextStyle(color: r.muted, fontSize: 13),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () {
-                    f.sort = SortBy.newest;
-                    _changed();
-                  },
-                  child: Text(
-                    'See all',
-                    style: TextStyle(
-                      color: r.pink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 232,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: items.length.clamp(0, 20),
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (c, i) {
-                final d = items[i];
-                return GestureDetector(
-                  onTap: () => showProduct(c, d),
-                  child: SizedBox(
-                    width: 124,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                DealImage(d.image, cacheWidth: 300),
-                                Positioned(
-                                  left: 6,
-                                  top: 6,
-                                  child: OffBadge(d.off),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          when(d.minutesAgo ?? 0),
-                          style: TextStyle(
-                            color: r.pink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                        Text(
-                          Store.i.brandName(d.brand),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: r.muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          rupees(d.price),
-                          style: TextStyle(
-                            color: r.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1697,38 +1564,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-}
-
-/// A softly pulsing pink dot meaning "live".
-class _LiveDot extends StatefulWidget {
-  const _LiveDot();
-  @override
-  State<_LiveDot> createState() => _LiveDotState();
-}
-
-class _LiveDotState extends State<_LiveDot>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: Tween(begin: .35, end: 1.0).animate(_c),
-    child: Container(
-      width: 9,
-      height: 9,
-      decoration: BoxDecoration(
-        color: RC.of(context).pink,
-        shape: BoxShape.circle,
-      ),
-    ),
-  );
 }
