@@ -174,7 +174,7 @@ class _AccountCardState extends State<AccountCard> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const _GoogleG(),
+                : const GoogleG(),
             label: const Text('Continue with Google'),
           ),
           const SizedBox(height: 10),
@@ -202,8 +202,8 @@ class _AccountCardState extends State<AccountCard> {
 }
 
 /// The four-colour Google "G", drawn so no image file is needed.
-class _GoogleG extends StatelessWidget {
-  const _GoogleG();
+class GoogleG extends StatelessWidget {
+  const GoogleG({super.key});
   @override
   Widget build(BuildContext context) =>
       SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GPainter()));

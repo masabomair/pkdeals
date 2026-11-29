@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'account.dart';
 import 'alerts.dart';
+import 'auth_ui.dart' show GoogleG, showEmailAuth;
 import 'data.dart';
 import 'swipe.dart';
 import 'taste.dart';
@@ -29,12 +31,12 @@ class Onboarding extends StatefulWidget {
 class _OnboardingState extends State<Onboarding> {
   late final bool _rerun = widget.onDone == null;
   // from Profile the welcome page isn't needed: start at "who"
-  late int _page = _rerun ? 1 : 0;
+  late int _page = _rerun ? _whoPage : 0;
   late final _pages = PageController(initialPage: _page);
   late String _gender = Prefs.gender;
 
-  int get _count => _notifyStep ? 5 : 4;
-  static const _deckPage = 2;
+  int get _count => _notifyStep ? 6 : 5;
+  static const _accountPage = 1, _whoPage = 2, _deckPage = 3;
   List<Deal>? _deck; // built when the deck page opens
   int? _liked; // set when the deck is finished
 
@@ -42,16 +44,25 @@ class _OnboardingState extends State<Onboarding> {
   void initState() {
     super.initState();
     Store.i.addListener(_on);
+    Account.i.addListener(_onAccount);
   }
 
   @override
   void dispose() {
     Store.i.removeListener(_on);
+    Account.i.removeListener(_onAccount);
     _pages.dispose();
     super.dispose();
   }
 
   void _on() => setState(() {});
+
+  /// Signed in on the account step: move on to the preferences.
+  void _onAccount() {
+    if (!mounted) return;
+    setState(() {});
+    if (Account.i.signedIn && _page == _accountPage) _next();
+  }
 
   void _next() {
     if (_page >= _count - 1) {
@@ -92,7 +103,7 @@ class _OnboardingState extends State<Onboarding> {
                   height: 52,
                   child: Row(
                     children: [
-                      if (_page > (_rerun ? 1 : 0))
+                      if (_page > (_rerun ? _whoPage : 0))
                         IconButton(
                           onPressed: () => _pages.previousPage(
                             duration: const Duration(milliseconds: 320),
@@ -132,6 +143,7 @@ class _OnboardingState extends State<Onboarding> {
                     }),
                     children: [
                       _welcome(),
+                      _account(r),
                       _who(r),
                       _swipe(r),
                       _brands(r),
@@ -151,6 +163,7 @@ class _OnboardingState extends State<Onboarding> {
   Widget _bottom(RC r, bool welcome) {
     final last = _page >= _count - 1;
     final deckOpen = _page == _deckPage && _liked == null;
+    final accountOpen = _page == _accountPage && !Account.i.signedIn;
     final label = welcome
         ? 'Get started'
         : last
@@ -163,7 +176,7 @@ class _OnboardingState extends State<Onboarding> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (var i = _rerun ? 1 : 0; i < _count; i++)
+              for (var i = _rerun ? _whoPage : 0; i < _count; i++)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -179,8 +192,17 @@ class _OnboardingState extends State<Onboarding> {
             ],
           ),
           const SizedBox(height: 16),
+          // the account step has its own buttons: offer to go on as a guest
+          if (accountOpen)
+            TextButton(
+              onPressed: _next,
+              child: Text(
+                'Continue as guest',
+                style: TextStyle(color: r.muted, fontWeight: FontWeight.w600),
+              ),
+            )
           // the deck has its own buttons: just offer to skip it
-          if (deckOpen)
+          else if (deckOpen)
             TextButton(
               onPressed: _next,
               child: Text(
@@ -250,6 +272,112 @@ class _OnboardingState extends State<Onboarding> {
   );
 
   // ---------------------------------------------------------------- pages
+
+  /// Sign up or log in (optional): saved items, alerts and taste follow the
+  /// account to any phone or laptop.
+  Widget _account(RC r) {
+    final a = Account.i;
+    Widget benefit(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: r.pink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: r.ink, fontSize: 14.5, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+    final button = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        _title(
+          r,
+          a.signedIn ? 'You\'re signed in' : 'Create your free account',
+          a.signedIn
+              ? 'Signed in as ${a.user?.email ?? a.user?.displayName ?? 'you'}.'
+              : 'Optional, and it takes a few seconds.',
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              benefit(
+                Icons.favorite_border,
+                'Your saved items and alerts on every phone and laptop',
+              ),
+              benefit(
+                Icons.auto_awesome_outlined,
+                'Your style picks stay with you if you change phones',
+              ),
+              benefit(
+                Icons.lock_outline,
+                'We never post anything or share your email',
+              ),
+              const SizedBox(height: 12),
+              if (!a.enabled)
+                Text(
+                  'Sign-in isn\'t available right now. You can sign in later from Profile.',
+                  style: TextStyle(color: r.muted),
+                )
+              else if (!a.signedIn) ...[
+                OutlinedButton.icon(
+                  style: button.copyWith(
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: r.line, width: 1.4),
+                    ),
+                  ),
+                  onPressed: () async {
+                    try {
+                      await a.signInWithGoogle();
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(authMessage(e))));
+                    }
+                  },
+                  icon: const GoogleG(),
+                  label: Text(
+                    'Continue with Google',
+                    style: TextStyle(
+                      color: r.ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  style: button.copyWith(
+                    backgroundColor: const WidgetStatePropertyAll(Rang.pink),
+                    foregroundColor: const WidgetStatePropertyAll(Colors.white),
+                  ),
+                  onPressed: () => showEmailAuth(context),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text(
+                    'Sign up or log in with email',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _welcome() {
     final s = Store.i;
