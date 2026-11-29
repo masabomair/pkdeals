@@ -1,9 +1,11 @@
 import 'analytics.dart';
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'taste.dart';
@@ -245,41 +247,92 @@ class Store extends ChangeNotifier {
     return {'body': utf8.decode(r.bodyBytes)};
   }
 
+  /// Shows the deals from the last visit at once (phone only), then
+  /// downloads fresh ones and swaps them in. Sold-out items disappear with
+  /// the fresh data, and every product is checked live when opened.
   Future<void> load() async {
     if (loading) return;
     loading = true;
     error = null;
     serverError = false;
+    if (deals.isEmpty && !kIsWeb) {
+      final saved = await _readSaved();
+      if (saved != null) {
+        try {
+          await _apply(saved.$1, saved.$2);
+        } catch (_) {} // a damaged copy: just wait for the download
+      }
+    }
     notifyListeners();
     try {
-      final b = jsonDecode(
-        (await _get('brands.json'))['body'],
-      ) as Map<String, dynamic>;
-      final list = (b['brands'] as List).map((e) => Brand.fromJson(e)).toList()
-        ..sort((a, b) => b.onSale.compareTo(a.onSale));
-      final domains = {for (final x in list) x.id: x.domain};
-      final body = (await _get('all.json'))['body'] as String;
-      final parsed = await compute(_parseAll, {
-        'body': body,
-        'domains': domains,
-      });
-      brands = list;
-      brandById = {for (final x in list) x.id: x};
-      deals = parsed;
-      dealById = {for (final d in parsed) d.id: d};
-      updated = DateTime.tryParse(b['generated'] ?? '');
-      // the background check names brands in saved-item alerts
-      SharedPreferences.getInstance().then(
-        (p) => p.setString(
-          'brandNames',
-          jsonEncode({for (final x in list) x.id: x.name}),
-        ),
-      );
+      final brandsBody = (await _get('brands.json'))['body'] as String;
+      final allBody = (await _get('all.json'))['body'] as String;
+      await _apply(brandsBody, allBody);
+      if (!kIsWeb) _save(brandsBody, allBody);
     } catch (e) {
-      error = e;
+      // offline with a saved copy on screen: keep showing it quietly
+      if (deals.isEmpty) error = e;
     }
     loading = false;
     notifyListeners();
+  }
+
+  Future<void> _apply(String brandsBody, String allBody) async {
+    final b = jsonDecode(brandsBody) as Map<String, dynamic>;
+    final list = (b['brands'] as List).map((e) => Brand.fromJson(e)).toList()
+      ..sort((a, b) => b.onSale.compareTo(a.onSale));
+    final domains = {for (final x in list) x.id: x.domain};
+    final parsed = await compute(_parseAll, {
+      'body': allBody,
+      'domains': domains,
+    });
+    brands = list;
+    brandById = {for (final x in list) x.id: x};
+    deals = parsed;
+    dealById = {for (final d in parsed) d.id: d};
+    updated = DateTime.tryParse(b['generated'] ?? '');
+    // the background check names brands in saved-item alerts
+    SharedPreferences.getInstance().then(
+      (p) => p.setString(
+        'brandNames',
+        jsonEncode({for (final x in list) x.id: x.name}),
+      ),
+    );
+  }
+
+  // ---- the copy kept on the phone (two files in the app's own folder)
+
+  static Future<Directory> _dir() async =>
+      Directory('${(await getApplicationSupportDirectory()).path}/deals');
+
+  Future<(String, String)?> _readSaved() async {
+    try {
+      final d = await _dir();
+      final b = File('${d.path}/brands.json'), a = File('${d.path}/all.json');
+      if (!await b.exists() || !await a.exists()) return null;
+      return (await b.readAsString(), await a.readAsString());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Written to temporary files first, then renamed, so a half-written copy
+  /// is never read.
+  Future<void> _save(String brandsBody, String allBody) async {
+    try {
+      final d = await _dir();
+      await d.create(recursive: true);
+      for (final (name, body) in [
+        ('all.json', allBody),
+        ('brands.json', brandsBody),
+      ]) {
+        final tmp = File('${d.path}/$name.tmp');
+        await tmp.writeAsString(body, flush: true);
+        await tmp.rename('${d.path}/$name');
+      }
+    } catch (e) {
+      debugPrint('saving deals failed: $e');
+    }
   }
 
   String brandName(String id) => brandById[id]?.name ?? id;
