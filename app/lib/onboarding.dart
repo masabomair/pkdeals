@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +78,14 @@ class _OnboardingState extends State<Onboarding> {
   }
 
   Future<void> _finish() async {
+    if (!_rerun) {
+      Track.event('setup_done', {
+        'signed_in': Account.i.signedIn ? 1 : 0,
+        'shop_for': _gender,
+        'liked': _liked ?? -1, // -1: skipped the swipe step
+        'brands': Prefs.favBrands.length,
+      });
+    }
     await Prefs.setGender(_gender);
     await Prefs.setOnboarded();
     setupRevision.value++;

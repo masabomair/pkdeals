@@ -26,5 +26,29 @@ service cloud.firestore {
             || request.resource.data.uid == request.auth.uid);
       allow read, update, delete: if false;
     }
+    // "Send feedback" in Profile: anyone can send, nobody can read it back
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+            ['stars', 'text', 'version', 'platform', 'uid', 'createdAt'])
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.uid == null
+            || request.resource.data.uid == request.auth.uid);
+      allow read, update, delete: if false;
+    }
+    // the app's own error reports
+    match /errors/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+            ['message', 'stack', 'version', 'platform', 'createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.stack is string
+        && request.resource.data.stack.size() <= 4000
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
   }
 }

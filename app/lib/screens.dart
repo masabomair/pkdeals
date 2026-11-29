@@ -1,3 +1,6 @@
+import 'feedback.dart';
+import 'analytics.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'dart:async';
@@ -167,6 +170,7 @@ class _DealsScreenState extends State<DealsScreen> {
       ..lastChance = res.lastChance
       ..priceMin = res.priceMin
       ..priceMax = res.priceMax;
+    Track.event('filters', {'count': f.count});
     _changed();
   }
 
@@ -501,6 +505,7 @@ class _DealsScreenState extends State<DealsScreen> {
       for (final t in _tiles)
         pill(t.label, t.isOn(f), () {
           t.set(f, !t.isOn(f));
+          if (t.isOn(f)) Track.event('chip', {'name': t.label});
           _changed();
         }),
     ];
@@ -1555,6 +1560,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             SliverToBoxAdapter(
               child: group('Help', [
+                tile(
+                  Icons.rate_review_outlined,
+                  'Send feedback',
+                  subtitle: 'Tell us what you like or what\'s missing',
+                  onTap: () => showFeedback(context),
+                ),
+                line(),
                 tile(
                   Icons.mail_outline,
                   'Contact us',

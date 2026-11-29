@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -334,6 +336,7 @@ class Prefs {
     } else {
       s.add(id);
       Taste.followed(id); // following a brand says something about taste
+      Track.event('brand_follow', {'brand': id});
     }
     await _p.setStringList('favBrands', s.toList());
     onChanged?.call();
@@ -384,6 +387,7 @@ class Prefs {
     } else {
       list.insert(0, jsonEncode(d.toJson()));
       Taste.saved(d); // saving says the most about taste
+      Track.event('save_item', {'brand': d.brand});
     }
     await _p.setStringList('saved', list);
     onChanged?.call();

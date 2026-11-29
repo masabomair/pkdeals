@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:share_plus/share_plus.dart';
@@ -865,6 +867,7 @@ class _ProductSheetState extends State<ProductSheet> {
   void initState() {
     super.initState();
     Taste.opened(widget.deal); // a small hint about taste
+    Track.event('product_open', {'brand': widget.deal.brand});
     liveCheck(widget.deal).then((v) {
       if (!mounted) return;
       setState(() {
@@ -1249,7 +1252,7 @@ class _ProductSheetState extends State<ProductSheet> {
                   ),
                 ),
                 onPressed: () => launchUrl(
-                  Uri.parse(d.url),
+                  Uri.parse(_shop(d)),
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: const Icon(Icons.open_in_new, size: 18),
@@ -1365,7 +1368,7 @@ class _ProductSheetState extends State<ProductSheet> {
                         ),
                       ),
                       onPressed: () => launchUrl(
-                        Uri.parse(d.url),
+                        Uri.parse(_shop(d)),
                         mode: LaunchMode.externalApplication,
                       ),
                       child: const Icon(Icons.open_in_new, size: 22),
@@ -1596,6 +1599,13 @@ extension on _ProductSheetState {
   }
 }
 
+/// The product's link on the brand's site, tagged as coming from Sale Mela
+/// (counted as a Shop tap).
+String _shop(Deal d) {
+  Track.event('shop_click', {'brand': d.brand, 'off': d.off});
+  return tagged(d.url);
+}
+
 /// Shares the product with friends through WhatsApp or any app.
 Future<void> shareDeal(Deal d, {int? price, int? was}) {
   final p = price ?? d.price, w = was ?? d.was;
@@ -1604,9 +1614,10 @@ Future<void> shareDeal(Deal d, {int? price, int? was}) {
   final text =
       '$brand: ${d.title}\n'
       '${rupees(p)} (was ${rupees(w)}, $off% off)\n'
-      '${d.url}\n\n'
+      '${tagged(d.url, medium: 'share')}\n\n'
       'Found on Sale Mela, every sale from Pakistani brands in one app: '
       'https://masabomair.github.io/pkdeals/';
+  Track.event('share', {'brand': d.brand});
   return SharePlus.instance.share(
     ShareParams(text: text, subject: '$brand: $off% off ${d.title}'),
   );

@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +64,9 @@ class _SwipeDeckState extends State<SwipeDeck>
       await Taste.nope(d);
     }
     await Taste.markSwiped(d);
+    Track.event('swipe', {
+      'action': save ? 'save' : (dir > 0 ? 'like' : 'nope'),
+    });
     if (!mounted) return;
     setState(() {
       _i++;

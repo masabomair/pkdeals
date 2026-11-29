@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account.dart';
@@ -13,6 +15,7 @@ import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Crashes.init(); // the app's own errors are reported to Firebase
   await Prefs.init();
   await Taste.init();
   Taste.onChanged = Account.i.pushPrefs; // taste follows the account

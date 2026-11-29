@@ -1,3 +1,5 @@
+import 'analytics.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'assistant.dart';
@@ -48,6 +50,7 @@ _Msg _answer(String text) {
     return _Msg.bot('Deals are still loading. Try again in a moment.');
   }
   final u = understand(text, s.brands);
+  Track.event('ask', {'intent': u.intent.name, 'understood': u.labels.length});
   switch (u.intent) {
     case AskIntent.greet:
       return _Msg.bot(
