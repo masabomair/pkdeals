@@ -618,8 +618,17 @@ class _DealsScreenState extends State<DealsScreen> {
         : m < 60
         ? '$m min ago'
         : '${m ~/ 60} h ago';
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
+    // a very light grey panel while open, so the row reads as one block
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      margin: const EdgeInsets.only(top: 10),
+      padding: EdgeInsets.only(
+        top: _droppedOpen ? 10 : 0,
+        bottom: _droppedOpen ? 14 : 0,
+      ),
+      color: _droppedOpen
+          ? (r.dark ? Rang.dCard : const Color(0xFFF6F5F8))
+          : Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
