@@ -62,3 +62,15 @@ class Detect(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ManualBrands(unittest.TestCase):
+    def test_manual_sale_live_alerts_once(self):
+        f = {"khaadi": {"name": "Khaadi", "on_sale": 0, "max_off": 0, "live": False, "manual": True}}
+        _, st = detect({}, f, "full", now=0)
+        f["khaadi"].update(live=True, max_off=50)
+        alerts, st = detect(st, f, "full", now=100000)
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("Khaadi's website", alerts[0]["body"])
+        again, _ = detect(st, f, "full", now=200000)
+        self.assertEqual(again, [])

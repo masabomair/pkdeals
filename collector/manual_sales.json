@@ -1,0 +1,6 @@
+{
+  "_about": "Brands whose websites don't allow automated reading. Set a sale here (or with the 'Set a sale' action on GitHub): live true/false and the biggest discount.",
+  "khaadi": {"live": false, "max_off": 0},
+  "sapphire": {"live": false, "max_off": 0},
+  "bareeze": {"live": false, "max_off": 0}
+}

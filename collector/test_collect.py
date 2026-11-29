@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from collect import snapshot, to_deal, update_history
+from collect import price_check, snapshot, to_deal, update_history
 
 BRAND = {"id": "limelight", "name": "Limelight", "domain": "www.limelight.pk"}
 
@@ -59,3 +59,66 @@ class History(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PriceCheck(unittest.TestCase):
+    NOW = "2026-12-20T12"
+
+    def test_old_price_raised_before_sale(self):
+        pts = [["2026-12-01T00", 3000, 0], ["2026-12-15T00", 2500, 5000]]
+        self.assertEqual(price_check(pts, 2500, 5000, self.NOW), ["x", 3000])
+
+    def test_real_discount(self):
+        pts = [["2026-12-01T00", 5000, 0], ["2026-12-15T00", 2500, 5000]]
+        self.assertEqual(price_check(pts, 2500, 5000, self.NOW), ["r", 5000])
+
+    def test_too_short_at_full_price_to_judge(self):
+        pts = [["2026-12-14T00", 3000, 0], ["2026-12-15T00", 2500, 5000]]
+        self.assertIsNone(price_check(pts, 2500, 5000, self.NOW))
+
+    def test_price_dropped_during_sale(self):
+        pts = [["2026-12-15T00", 3500, 5000], ["2026-12-18T00", 2500, 5000]]
+        self.assertEqual(price_check(pts, 2500, 5000, self.NOW), ["d", 3500])
+
+    def test_lowest_after_two_weeks(self):
+        pts = [["2026-12-01T00", 2500, 5000]]
+        self.assertEqual(price_check(pts, 2500, 5000, self.NOW), ["l", 2500])
+
+    def test_nothing_known_yet(self):
+        self.assertIsNone(price_check([["2026-12-20T00", 2500, 5000]], 2500, 5000, self.NOW))
+        self.assertIsNone(price_check(None, 2500, 5000, self.NOW))
+
+    def test_raised_wins_over_drop(self):
+        pts = [["2026-12-01T00", 3000, 0], ["2026-12-15T00", 2800, 5000], ["2026-12-18T00", 2500, 5000]]
+        self.assertEqual(price_check(pts, 2500, 5000, self.NOW), ["x", 3000])
+
+
+class SizeTotal(unittest.TestCase):
+    def test_counts_sold_out_sizes(self):
+        p = product(("S", 1999, 3699), ("M", 1999, 3699), ("L", 1999, 3699))
+        p["variants"][0]["available"] = False
+        p["variants"][1]["available"] = False
+        d = to_deal({"id": "lime", "name": "Limelight", "domain": "x.pk"}, p)
+        self.assertEqual((d["sizes"], d["size_total"]), (["L"], 3))
+
+
+class KeepTypes(unittest.TestCase):
+    def test_only_listed_product_types_are_kept(self):
+        brand = {**BRAND, "keep_types": ["Girls Apparel"]}
+        toy = {**product(("S", 1999, 3699)), "product_type": "Toys"}
+        dress = {**product(("S", 1999, 3699)), "product_type": "Girls Apparel"}
+        self.assertIsNone(to_deal(brand, toy))
+        self.assertIsNotNone(to_deal(brand, dress))
+
+
+class BeautyWords(unittest.TestCase):
+    def test_garment_named_beauty_stays_clothing(self):
+        from collect import classify
+        for t in ["Girls Polyester Casual Frock Beauty - PINK", "Salt & Sun Graphic Tee",
+                  "Infant Boys Salt & Pepper T-Shirt (Smiley)"]:
+            self.assertNotEqual(classify({"title": t, "product_type": "", "tags": []})[1], "Fragrance & Beauty", t)
+
+    def test_real_beauty_still_beauty(self):
+        from collect import classify
+        for t in ["Be The One Body Mist- Women", "OUD MASHRIQ Perfume"]:
+            self.assertEqual(classify({"title": t, "product_type": "", "tags": []})[1], "Fragrance & Beauty", t)

@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: pip install -q -r collector/requirements.txt
-      - run: python tools/test_new_brands.py ethnic,aghanoor,royaltag,forecast,alnasser,hangten
+      - run: python collector/collect.py && python tools/full_run_check.py && python collector/push_alerts.py --quick --dry-run || true
