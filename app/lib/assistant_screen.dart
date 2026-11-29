@@ -131,6 +131,13 @@ _Msg _search(Understood u) {
     f.query = u.extra.join(' ');
     list = f.apply(all);
     if (list.isEmpty) {
+      if (u.labels.isEmpty) {
+        // nothing else understood: don't show every deal, say so
+        return _Msg.bot(
+          'Sorry, I didn\'t understand "${f.query}". Try telling me who it\'s for and what, '
+          'like "bachon ke kurte", "women lawn 3 piece" or "men black kurta under 3000".',
+        );
+      }
       note = 'I couldn\'t find "${f.query}", so I left it out. ';
       f.query = '';
     }

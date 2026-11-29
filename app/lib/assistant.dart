@@ -484,6 +484,147 @@ int? _amount(String s) {
 
 String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
+// ---------------------------------------------------------------- Roman Urdu
+
+/// Roman Urdu (and a few common misspellings) → the English word the rest of
+/// the assistant understands. '' means a filler word to drop.
+const _urdu = <String, String>{
+  // who it's for
+  'bacha': 'kids', 'bachay': 'kids', 'bache': 'kids', 'bachon': 'kids',
+  'bachy': 'kids', 'bachi': 'kids', 'bachiyan': 'kids', 'bachiyon': 'kids',
+  'bachu': 'kids', 'bacho': 'kids', 'bachey': 'kids', 'bachoon': 'kids',
+  'bachchon': 'kids', 'bachche': 'kids', 'munna': 'kids', 'munni': 'kids',
+  'chotay': 'kids', 'chote': 'kids', 'chhote': 'kids',
+  'aurat': 'women', 'aurton': 'women', 'auraton': 'women', 'khawateen': 'women',
+  'khawatin': 'women',
+  'larki': 'women',
+  'larkiyan': 'women',
+  'larkiyon': 'women',
+  'larkiyo': 'women', 'behen': 'women', 'behan': 'women', 'bahen': 'women',
+  'biwi': 'women', 'bivi': 'women', 'begum': 'women', 'ammi': 'women',
+  'amma': 'women', 'ammy': 'women', 'maa': 'women', 'khala': 'women',
+  'phupho': 'women', 'phuppo': 'women', 'chachi': 'women', 'mami': 'women',
+  'bhabhi': 'women', 'bahu': 'women', 'dulhan': 'women', 'nani': 'women',
+  'dadi': 'women', 'zanana': 'women', 'ladies': 'women',
+  'mard': 'men', 'mardon': 'men', 'mardana': 'men', 'larka': 'men',
+  'larke': 'men', 'larkay': 'men', 'larkon': 'men', 'abbu': 'men',
+  'abba': 'men', 'abu': 'men', 'bhai': 'men', 'bhaiya': 'men', 'shohar': 'men',
+  'miyan': 'men', 'chacha': 'men', 'mamu': 'men', 'mamoo': 'men',
+  'nana': 'men', 'dada': 'men', 'dulha': 'men', 'gents': 'men',
+  // what
+  'kurtay': 'kurta', 'kurte': 'kurta', 'kurtey': 'kurta', 'kurtiyan': 'kurti',
+  'qameez': 'kameez', 'qamees': 'kameez', 'kamiz': 'kameez', 'kamees': 'kameez',
+  'qamiz': 'kameez', 'shalwaar': 'shalwar', 'salwaar': 'shalwar',
+  'pajamay': 'pajama', 'paijama': 'pajama', 'pyjamas': 'pajama',
+  'patloon': 'trouser', 'patlun': 'trouser', 'patloon,': 'trouser',
+  'dopatta': 'dupatta', 'duppata': 'dupatta', 'dupata': 'dupatta',
+  'chaadar': 'shawl', 'chadar': 'shawl', 'chaddar': 'shawl',
+  'jorra': 'jora', 'jore': 'jora', 'joray': 'jora', 'jory': 'jora',
+  'frok': 'frock', 'frocks': 'frock', 'lehnga': 'dress', 'lehenga': 'dress',
+  'gharara': 'dress', 'sharara': 'dress', 'sherwani': 'suit',
+  'swetar': 'sweater',
+  'sweter': 'sweater',
+  'jakit': 'jacket',
+  'jaket': 'jacket',
+  'wascot': 'waistcoat', 'waskot': 'waistcoat',
+  'kapra': 'unstitched', 'kapray': '', 'kapre': '', 'kapde': '', 'libas': '',
+  // colours
+  'kaala': 'black', 'kaali': 'black', 'kali': 'black', 'kala': 'black',
+  'safaid': 'white', 'safed': 'white', 'sufaid': 'white', 'sufed': 'white',
+  'laal': 'red', 'lal': 'red', 'neela': 'blue', 'nila': 'blue', 'neeli': 'blue',
+  'hara': 'green', 'hari': 'green', 'sabz': 'green', 'peela': 'yellow',
+  'pila': 'yellow', 'peeli': 'yellow', 'zard': 'yellow', 'gulabi': 'pink',
+  'jamni': 'purple', 'bhoora': 'brown', 'bhura': 'brown', 'surmai': 'grey',
+  'narangi': 'orange', 'mehroon': 'maroon', 'mehrun': 'maroon',
+  // occasions, seasons, price, new
+  'shadi': 'wedding', 'shaadi': 'wedding', 'shaadiyon': 'wedding',
+  'biyah': 'wedding',
+  'byah': 'wedding',
+  'mehendi': 'mehndi',
+  'mehndi': 'mehndi',
+  'baraat': 'barat',
+  'sardiyon': 'winter',
+  'sardi': 'winter',
+  'sardiyan': 'winter',
+  'thand': 'winter',
+  'thandi': 'winter',
+  'garmiyon': 'summer',
+  'garmi': 'summer',
+  'garmiyan': 'summer', 'sasta': 'cheap', 'sasti': 'cheap', 'saste': 'cheap',
+  'sasty': 'cheap', 'naya': 'new', 'naye': 'new', 'nayi': 'new', 'nai': 'new',
+  'riayat': 'sale', 'rayat': 'sale', 'sel': 'sale', 'discont': 'discount',
+  // fillers
+  'mujhe': '', 'mjhe': '', 'muje': '', 'mje': '', 'mujhay': '', 'mujhy': '',
+  'hamein': '', 'humein': '', 'hame': '', 'hume': '', 'ko': '', 'k': '',
+  'ke': '', 'ki': '', 'ka': '', 'ky': '', 'kay': '', 'liye': '', 'liay': '',
+  'lye': '', 'leye': '', 'keliye': '', 'kliye': '', 'bta': '', 'bata': '',
+  'btao': '', 'batao': '', 'bataen': '', 'bataein': '', 'btaen': '', 'den': '',
+  'dein': '', 'dain': '', 'dena': '', 'dedo': '', 'dikhao': '', 'dikha': '',
+  'dikhaen': '', 'dikhayen': '', 'dikhaye': '', 'chahiye': '', 'chahye': '',
+  'chaye': '', 'chahiay': '', 'chahie': '', 'kuch': '', 'koi': '', 'acha': '',
+  'achay': '', 'achi': '', 'ache': '', 'wala': '', 'wali': '', 'walay': '',
+  'wale': '', 'hai': '', 'hain': '', 'ha': '', 'he': '', 'kya': '', 'kia': '',
+  'yar': '', 'yaar': '', 'mein': '', 'main': '', 'mai': '', 'me': '',
+  'aur': '', 'ya': '', 'bhi': '', 'sab': '', 'saray': '', 'sare': '',
+  'konsa': '', 'konsi': '', 'kaunsa': '', 'kaunsi': '', 'kahan': '', 'kab': '',
+  'kitna': '', 'kitne': '', 'please': '', 'plz': '', 'pls': '', 'g': '',
+  'ji': '', 'jee': '', 'zara': '', 'idhar': '', 'yahan': '', 'tak': '',
+  'andar': '', 'se': '', 'kam': 'kam', 'zyada': 'zyada',
+};
+
+/// A word by its consonants: "bachu", "bacho", "bachon" → "bch"/"bchn".
+/// Roman Urdu vowels vary from person to person; consonants mostly don't.
+String _skeleton(String w) {
+  var s = w.replaceAll('q', 'k').replaceAll('ph', 'f');
+  final first = s.isEmpty ? '' : s[0];
+  s = first + s.substring(1).replaceAll(RegExp(r'[aeiouy]'), '');
+  return s.replaceAllMapped(RegExp(r'(.)\1+'), (m) => m[1]!);
+}
+
+final Map<String, String> _bySkeleton = () {
+  final m = <String, String>{};
+  for (final e in _urdu.entries) {
+    final k = _skeleton(e.key);
+    if (k.length >= 3) m.putIfAbsent(k, () => e.value);
+  }
+  return m;
+}();
+
+/// One word as the assistant understands it ('' = drop it).
+String? canon(String w) {
+  final exact = _urdu[w];
+  if (exact != null) return exact;
+  // English words the assistant knows stay as they are
+  if (_known.contains(w) || RegExp(r'^\d').hasMatch(w)) return w;
+  final sk = _skeleton(w);
+  if (sk.length >= 3) {
+    final near = _bySkeleton[sk];
+    if (near != null) return near;
+  }
+  return w;
+}
+
+/// English words the assistant already understands.
+final Set<String> _known = {
+  ..._women,
+  ..._men,
+  ..._kids,
+  ..._ageWords,
+  ..._unstitched,
+  ..._stitched,
+  ..._kinds.keys,
+  ..._fabrics.keys,
+  ..._occasions.keys,
+  ..._colours.keys,
+  ..._cheap,
+  ..._new,
+  ..._lastChance,
+  ..._greet,
+  ..._thanks,
+  ..._saleWords,
+  ..._stop,
+};
+
 /// Reads a message and works out what the person wants.
 Understood understand(String text, List<Brand> brands) {
   final raw = text.toLowerCase().replaceAll('’', "'");
@@ -499,7 +640,12 @@ Understood understand(String text, List<Brand> brands) {
         RegExp(r'(\d)\s*(k|thousand|hazar|hazaar)\b'),
         (m) => '${m[1]}k',
       );
-  final words = _word.allMatches(s).map((m) => m.group(0)!).toList();
+  // Roman Urdu, however it's spelled, becomes the English word it means;
+  // filler words ("mujhe", "bata dein") disappear
+  final words = [
+    for (final m in _word.allMatches(s))
+      if (canon(m.group(0)!) case final w? when w.isNotEmpty) w,
+  ];
   final set = words.toSet();
 
   final f = Filters();

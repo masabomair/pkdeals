@@ -107,4 +107,39 @@ void main() {
     expect(u.filters.colors, {'White'});
     expect(u.filters.kinds, {'Shirts & Tops'});
   });
+
+  test('Roman Urdu spelled many ways', () {
+    for (final t in [
+      'mjhe bachu k bta den',
+      'mujhe bachon ke liye dikhao',
+      'bacho k kapre',
+      'bchon ke liye kuch',
+    ]) {
+      final u = understand(t, brands);
+      expect(u.filters.gender, 'Kids', reason: t);
+      expect(u.extra, isEmpty, reason: t);
+    }
+  });
+
+  test('Roman Urdu items, colours and occasions', () {
+    final u = understand('abbu ke liye kaala kurta 3 hazar tak', brands);
+    expect(u.filters.gender, 'Men');
+    expect(u.filters.colors, {'Black'});
+    expect(u.filters.kinds, {'Shirts & Tops'});
+    expect(u.filters.priceMax, 3000);
+    final w = understand('behen ki shadi ke liye jora', brands);
+    expect(w.filters.gender, 'Women');
+    expect(w.filters.kinds, {'Suits & Sets'});
+    expect(w.labels, contains('Wedding & formal'));
+    expect(understand('sardiyon ke kapray', brands).labels, contains('Winter'));
+    expect(understand('qameez shalwar', brands).filters.kinds, {
+      'Shirts & Tops',
+      'Bottoms',
+    });
+  });
+
+  test('gibberish is not understood as anything', () {
+    final u = understand('xyzzy qwrt', brands);
+    expect(u.labels, isEmpty);
+  });
 }
