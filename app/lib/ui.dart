@@ -1561,15 +1561,7 @@ extension on _ProductSheetState {
           green,
           'Checked on $brand\'s website just now: in stock and on sale.',
         ),
-      if (d.checkKind == 'r')
-        pill(
-          const Icon(Icons.verified_outlined, size: 13, color: green),
-          'Price verified',
-          green,
-          'Sale Mela saw this selling for ${rupees(d.checkPrice ?? d.was)} before the sale, '
-              'so the discount is measured from a real price.',
-        )
-      else if (d.checkKind == 'd')
+      if (d.checkKind == 'd')
         pill(
           const Icon(Icons.south, size: 13, color: Rang.pink),
           'Price dropped',
