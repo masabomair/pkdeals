@@ -71,7 +71,7 @@ def quick_scan(brands):
 
     def one(b):
         try:
-            deals, _ = collect.collect_brand(b)
+            deals = collect.collect_brand(b)[0]   # (deals, total, prices)
             return b["id"], {"name": b["name"], "on_sale": len(deals),
                              "max_off": max((d["off"] for d in deals), default=0)}
         except Exception as e:  # noqa: BLE001
