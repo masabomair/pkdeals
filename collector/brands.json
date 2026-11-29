@@ -71,5 +71,11 @@
   {"id": "shizahassan", "name": "Shiza Hassan", "domain": "shizahassan.com"},
   {"id": "rajbari", "name": "Rajbari", "domain": "rajbari.pk"},
   {"id": "jeem", "name": "Jeem", "domain": "jeem.pk"},
-  {"id": "firdous", "name": "Firdous", "domain": "firdouscloth.com"}
+  {"id": "firdous", "name": "Firdous", "domain": "firdouscloth.com"},
+  {"id": "ethnic", "name": "Ethnic", "domain": "pk.ethnc.com"},
+  {"id": "aghanoor", "name": "Agha Noor", "domain": "pk.aghanoorofficial.com"},
+  {"id": "royaltag", "name": "Royal Tag", "domain": "royaltag.com.pk", "gender": "Men"},
+  {"id": "forecast", "name": "Forecast", "domain": "forecast.com.pk", "gender": "Men"},
+  {"id": "alnasser", "name": "Al Nasser", "domain": "alnasser.pk", "gender": "Men"},
+  {"id": "hangten", "name": "Hang Ten", "domain": "hangten.com.pk"}
 ]

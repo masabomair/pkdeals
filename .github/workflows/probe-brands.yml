@@ -10,4 +10,5 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
-      - run: python tools/robots_probe.py
+      - run: pip install -q -r collector/requirements.txt
+      - run: python tools/test_new_brands.py ethnic,aghanoor,royaltag,forecast,alnasser,hangten
