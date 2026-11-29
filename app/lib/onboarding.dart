@@ -451,7 +451,7 @@ class _OnboardingState extends State<Onboarding> {
           const SizedBox(height: 32),
           point(
             Icons.bolt_rounded,
-            'Prices checked with each brand every 20 minutes',
+            'Prices checked with each brand about every 12 minutes',
           ),
           point(
             Icons.notifications_active_outlined,

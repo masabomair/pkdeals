@@ -2,7 +2,7 @@ name: Deals pipeline
 
 # GitHub's free scheduler turned out to skip most runs of this repo (hourly
 # jobs ran only every 5-10 hours), so this workflow keeps itself going:
-# one run = 12 rounds back to back (~30 minutes each, ~6 hours in all), and
+# one run = 12 rounds back to back (~12 minutes each, ~2.5 hours in all), and
 # when the last round ends it starts the next run itself. Each round:
 #   1. full refresh of every brand + brand icons + push alerts, published to
 #      GitHub Pages (data, website and web app from the latest main)
@@ -136,9 +136,9 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          sleep 780
+          sleep 180   # ~12-minute rounds: collect (~6 min), wait, quick check, wait
           python3 collector/push_alerts.py --quick
-          sleep 300
+          sleep 180
 
   next:
     needs: round
