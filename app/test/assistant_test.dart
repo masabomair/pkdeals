@@ -1,0 +1,110 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pk_deals/assistant.dart';
+import 'package:pk_deals/data.dart';
+
+Brand brand(String id, String name) =>
+    Brand.fromJson({'id': id, 'name': name, 'domain': '$id.pk'});
+
+final brands = [
+  brand('khaadi', 'Khaadi'),
+  brand('gulahmed', 'Gul Ahmed'),
+  brand('junaidjamshed', 'J. (Junaid Jamshed)'),
+  brand('zeen', 'Zeen'),
+  brand('sapphire', 'Sapphire'),
+];
+
+void main() {
+  test('lawn 3 piece under 3000 for my sister', () {
+    final u = understand('lawn 3 piece under 3000 for my sister', brands);
+    expect(u.intent, AskIntent.search);
+    expect(u.filters.gender, 'Women');
+    expect(u.filters.fabrics, {'Lawn'});
+    expect(u.filters.pieces, {3});
+    expect(u.filters.priceMax, 3000);
+    expect(u.extra, isEmpty);
+  });
+
+  test('Roman Urdu: bachon ke liye kurte 2k se kam', () {
+    final u = understand('bachon ke liye kurte 2k se kam', brands);
+    expect(u.filters.gender, 'Kids');
+    expect(u.filters.kinds, {'Shirts & Tops'});
+    expect(u.filters.priceMax, 2000);
+  });
+
+  test('men black kurta', () {
+    final u = understand("men's black kurta", brands);
+    expect(u.filters.gender, 'Men');
+    expect(u.filters.colors, {'Black'});
+    expect(u.filters.kinds, {'Shirts & Tops'});
+  });
+
+  test('eid outfit means formal fabrics', () {
+    final u = understand('eid outfit for my wife', brands);
+    expect(u.filters.gender, 'Women');
+    expect(u.filters.fabrics, contains('Chiffon'));
+    expect(u.labels, contains('Eid & formal'));
+  });
+
+  test('winter unstitched khaddar', () {
+    final u = understand('winter unstitched khaddar', brands);
+    expect(u.filters.types, {'Unstitched'});
+    expect(u.filters.fabrics, {
+      'Khaddar',
+    }); // a named fabric wins over the season
+  });
+
+  test('between 2000 and 4000, and 50% off', () {
+    final u = understand(
+      'suits between 2000 and 4000 at least 50% off',
+      brands,
+    );
+    expect(u.filters.priceMin, 2000);
+    expect(u.filters.priceMax, 4000);
+    expect(u.filters.minOff, 50);
+  });
+
+  test('is khaadi on sale? asks about the brand', () {
+    final u = understand('is khaadi on sale?', brands);
+    expect(u.intent, AskIntent.brandStatus);
+    expect(u.brands.single.id, 'khaadi');
+  });
+
+  test('a brand with a product is a search in that brand', () {
+    final u = understand('gul ahmed lawn', brands);
+    expect(u.intent, AskIntent.search);
+    expect(u.filters.brands, {'gulahmed'});
+    expect(u.filters.fabrics, {'Lawn'});
+  });
+
+  test('jj means Junaid Jamshed', () {
+    expect(understand('jj kurta', brands).filters.brands, {'junaidjamshed'});
+  });
+
+  test('little girls means kids, girls alone means women', () {
+    expect(understand('frock for little girls', brands).filters.gender, 'Kids');
+    expect(understand('girls kurti', brands).filters.gender, 'Women');
+  });
+
+  test('cheapest, new today, last size', () {
+    expect(understand('cheapest jeans', brands).filters.sort, SortBy.low);
+    expect(understand('new today', brands).filters.newOnly, isTrue);
+    expect(understand('last size deals', brands).filters.lastChance, isTrue);
+  });
+
+  test('greetings, thanks and help', () {
+    expect(understand('Assalam o alaikum', brands).intent, AskIntent.greet);
+    expect(understand('hi', brands).intent, AskIntent.greet);
+    expect(understand('thanks!', brands).intent, AskIntent.thanks);
+    expect(understand('help', brands).intent, AskIntent.help);
+  });
+
+  test('unknown product words are kept to search titles', () {
+    expect(understand('peshwas for wedding', brands).extra, ['peshwas']);
+  });
+
+  test('t-shirt and off white are understood', () {
+    final u = understand('off white t-shirt', brands);
+    expect(u.filters.colors, {'White'});
+    expect(u.filters.kinds, {'Shirts & Tops'});
+  });
+}

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'account.dart';
 import 'alerts.dart';
+import 'assistant_screen.dart';
 import 'auth_ui.dart';
 import 'data.dart';
 import 'search.dart';
@@ -162,7 +163,9 @@ class _DealsScreenState extends State<DealsScreen> {
       ..maxStep = res.maxStep
       ..minOff = res.minOff
       ..newOnly = res.newOnly
-      ..lastChance = res.lastChance;
+      ..lastChance = res.lastChance
+      ..priceMin = res.priceMin
+      ..priceMax = res.priceMax;
     _changed();
   }
 
@@ -187,6 +190,22 @@ class _DealsScreenState extends State<DealsScreen> {
         : const <Deal>[];
 
     return Scaffold(
+      // the free shopping assistant
+      floatingActionButton: _home
+          ? FloatingActionButton.extended(
+              heroTag: 'ask',
+              backgroundColor: r.pink,
+              foregroundColor: Colors.white,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AssistantScreen()),
+              ),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text(
+                'Ask',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            )
+          : null,
       body: Centered(
         child: RefreshIndicator(
           color: r.pink,

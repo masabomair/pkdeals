@@ -448,6 +448,9 @@ class Filters {
   int minOff = 0;
   bool newOnly = false;
   bool lastChance = false;
+
+  /// Exact price limits in rupees (from the assistant: "under 3,000").
+  int? priceMin, priceMax;
   SortBy sort = SortBy.off;
 
   Filters copy() => Filters()
@@ -465,6 +468,8 @@ class Filters {
     ..minOff = minOff
     ..newOnly = newOnly
     ..lastChance = lastChance
+    ..priceMin = priceMin
+    ..priceMax = priceMax
     ..sort = sort;
 
   /// Number of sheet filters in use (not gender, search or sort).
@@ -478,7 +483,8 @@ class Filters {
       (minStep > 0 || maxStep < priceSteps.length - 1 ? 1 : 0) +
       (minOff > 0 ? 1 : 0) +
       (newOnly ? 1 : 0) +
-      (lastChance ? 1 : 0);
+      (lastChance ? 1 : 0) +
+      (priceMin != null || priceMax != null ? 1 : 0);
 
   void clearSheet() {
     types = {};
@@ -492,6 +498,7 @@ class Filters {
     minOff = 0;
     newOnly = false;
     lastChance = false;
+    priceMin = priceMax = null;
   }
 
   bool matches(Deal d, {bool ignorePrice = false}) {
@@ -508,6 +515,8 @@ class Filters {
     if (newOnly && !d.isNew) return false;
     if (lastChance && !d.lowStock) return false;
     if (!ignorePrice) {
+      if (priceMin != null && d.price < priceMin!) return false;
+      if (priceMax != null && d.price > priceMax!) return false;
       if (d.price < priceSteps[minStep]) return false;
       if (maxStep < priceSteps.length - 1 && d.price > priceSteps[maxStep])
         return false;
