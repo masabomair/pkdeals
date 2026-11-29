@@ -886,9 +886,12 @@ class _ProductSheetState extends State<ProductSheet> {
     final sizes = (lv != null && lv.inStock && lv.sizes.isNotEmpty)
         ? lv.sizes
         : d.sizes;
-    final images = (lv != null && lv.images.isNotEmpty)
-        ? lv.images
-        : [if (d.image != null) d.image!];
+    // only the main photo: the card's copy at once (already downloaded), and
+    // the brand's sharper copy faded in on top once it has fully arrived
+    final sharp = (lv != null && lv.images.isNotEmpty) ? lv.images.first : null;
+    final images = [
+      if (sharp != null) sharp else if (d.image != null) d.image!,
+    ];
     final r = RC.of(context);
     final brand = Store.i.brandName(d.brand);
     final saved = Prefs.isSaved(d.id);
@@ -907,21 +910,26 @@ class _ProductSheetState extends State<ProductSheet> {
         SizedBox(
           height: height,
           width: double.infinity,
-          // swipe through the photos; tap one to see it full screen
-          child: images.isEmpty
-              ? DealImage(null)
-              : PageView.builder(
-                  itemCount: images.length,
-                  onPageChanged: (i) => setState(() => page = i),
-                  itemBuilder: (_, i) => GestureDetector(
-                    onTap: () => openViewer(context, images, start: i),
-                    child: DealImage(
-                      images[i],
-                      cacheWidth: 900,
-                      fit: BoxFit.cover,
-                    ),
+          // the main photo; tap to see it full screen
+          child: GestureDetector(
+            onTap: images.isEmpty ? null : () => openViewer(context, images),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DealImage(d.image, cacheWidth: 900, fit: BoxFit.cover),
+                if (sharp != null && sharp != d.image)
+                  CachedNetworkImage(
+                    imageUrl: sharp,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 900,
+                    fadeInDuration: const Duration(milliseconds: 250),
+                    // nothing while it downloads: the card photo stays visible
+                    placeholder: (_, _) => const SizedBox.shrink(),
+                    errorWidget: (_, _, _) => const SizedBox.shrink(),
                   ),
-                ),
+              ],
+            ),
+          ),
         ),
         Positioned(
           right: 12,
@@ -1381,7 +1389,7 @@ class _ProductSheetState extends State<ProductSheet> {
     }
     // the photo area takes the photo's own shape: never cut off, no empty
     // bars (until the photo loads, a 3:4 frame)
-    if (images.isNotEmpty) _measure(images.first);
+    if (d.image != null) _measure(d.image!);
     final w = MediaQuery.sizeOf(context).width;
     final photoHeight = (w / (_ratio ?? 0.75)).clamp(w * 0.6, h * 0.78);
     return Scaffold(
