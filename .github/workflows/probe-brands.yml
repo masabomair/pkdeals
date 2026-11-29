@@ -10,5 +10,4 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
-      - run: pip install -q -r collector/requirements.txt
-      - run: python tools/test_new_brands.py elan,faizasaqlain,sobianazir,kayseria,khas,uniworth,cambridge,jazmin,ramsha,iznik,nureh,rangrasiya,amiradnan,ammarakhan,maryumnmaria,gulaal,mushq,zaha,furor,cougar,republic,sadaffawadkhan,chinyere,krosskulture,onedegree,nakoosh,zainabchottani,saniamaskatiya,crimson,almirah,zahraahmad,shizahassan,rajbari,jeem,firdous
+      - run: python tools/robots_probe.py

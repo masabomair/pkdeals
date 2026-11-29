@@ -33,7 +33,7 @@
   {"id": "afrozeh", "name": "Afrozeh", "domain": "www.afrozeh.com"},
   {"id": "breakout", "name": "Breakout", "domain": "breakout.com.pk"},
   {"id": "minnieminors", "name": "Minnie Minors", "domain": "minnieminors.com", "gender": "Kids"},
-  {"id": "bachaaparty", "name": "Bachaa Party", "domain": "bachaaparty.com", "gender": "Kids"},
+  {"id": "bachaaparty", "name": "Bachaa Party", "domain": "bachaaparty.com", "gender": "Kids", "collection": "apparel", "keep_types": ["Baby Clothes", "Girls Apparel", "Boys Apparel", "Girls Bottoms", "Boys Bottoms", "Kids Clothes"]},
   {"id": "lama", "name": "Lama", "domain": "pk.lamaretail.com"},
   {"id": "monark", "name": "Monark", "domain": "monark.com.pk", "gender": "Men"},
   {"id": "sapphire", "name": "Sapphire", "domain": "pk.sapphireonline.pk", "type": "sfcc", "site": "Sapphire-Site", "cgid": "sale"},
