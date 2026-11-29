@@ -541,9 +541,9 @@ class _OnboardingState extends State<Onboarding> {
     final favs = Prefs.favBrands;
     final example =
         Store.i.brands
-            .where((b) => favs.contains(b.id) && b.hasSale)
+            .where((b) => favs.contains(b.id) && b.onSale > 0)
             .firstOrNull ??
-        Store.i.brands.where((b) => b.hasSale).firstOrNull;
+        Store.i.brands.where((b) => b.onSale > 0).firstOrNull;
     return ListView(
       padding: EdgeInsets.zero,
       children: [

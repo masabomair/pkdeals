@@ -36,7 +36,7 @@
   {"id": "bachaaparty", "name": "Bachaa Party", "domain": "bachaaparty.com", "gender": "Kids", "collection": "apparel", "keep_types": ["Baby Clothes", "Girls Apparel", "Boys Apparel", "Girls Bottoms", "Boys Bottoms", "Kids Clothes"]},
   {"id": "lama", "name": "Lama", "domain": "pk.lamaretail.com"},
   {"id": "monark", "name": "Monark", "domain": "monark.com.pk", "gender": "Men"},
-  {"id": "sapphire", "name": "Sapphire", "domain": "pk.sapphireonline.pk", "type": "sfcc", "site": "Sapphire-Site", "cgid": "sale"},
+  {"id": "sapphire", "name": "Sapphire", "domain": "pk.sapphireonline.pk", "type": "manual"},
   {"id": "elan", "name": "Élan", "domain": "elan.pk"},
   {"id": "faizasaqlain", "name": "Faiza Saqlain", "domain": "faizasaqlain.pk"},
   {"id": "sobianazir", "name": "Sobia Nazir", "domain": "www.sobianazir.net"},
@@ -71,5 +71,11 @@
   {"id": "shizahassan", "name": "Shiza Hassan", "domain": "shizahassan.com"},
   {"id": "rajbari", "name": "Rajbari", "domain": "rajbari.pk"},
   {"id": "jeem", "name": "Jeem", "domain": "jeem.pk"},
-  {"id": "firdous", "name": "Firdous", "domain": "firdouscloth.com"}
+  {"id": "firdous", "name": "Firdous", "domain": "firdouscloth.com"},
+  {"id": "ethnic", "name": "Ethnic", "domain": "pk.ethnc.com"},
+  {"id": "aghanoor", "name": "Agha Noor", "domain": "pk.aghanoorofficial.com"},
+  {"id": "royaltag", "name": "Royal Tag", "domain": "royaltag.com.pk", "gender": "Men"},
+  {"id": "hangten", "name": "Hang Ten", "domain": "hangten.com.pk"},
+  {"id": "khaadi", "name": "Khaadi", "domain": "pk.khaadi.com", "type": "manual"},
+  {"id": "bareeze", "name": "Bareeze", "domain": "www.bareeze.com", "type": "manual"}
 ]

@@ -19,6 +19,10 @@ class Brand {
   final String? checked;
   final bool hasLogo;
 
+  /// A brand whose website doesn't allow automated reading: no items, just a
+  /// sale status set by hand, and a link to its site.
+  final bool manual, saleLive;
+
   /// The brand's small icon, published with the deal data.
   String get logoUrl => '$dataUrl/logos/$id.png';
 
@@ -30,9 +34,16 @@ class Brand {
       maxOff = j['max_off'] ?? 0,
       products = j['products'] ?? 0,
       checked = j['checked'],
-      hasLogo = j['logo'] == true;
+      hasLogo = j['logo'] == true,
+      manual = j['manual'] == true,
+      saleLive = j['sale_live'] == true;
 
-  bool get hasSale => onSale > 0;
+  bool get hasSale => onSale > 0 || saleLive;
+
+  /// "1,204 on sale", or for a brand set by hand "Sale live".
+  String get saleText => manual ? 'Sale live' : '${plain(onSale)} on sale';
+
+  String get website => 'https://$domain';
 }
 
 const _genders = {'W': 'Women', 'M': 'Men', 'K': 'Kids'};

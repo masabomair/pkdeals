@@ -18,6 +18,7 @@ import 'taste.dart';
 import 'inbox.dart';
 import 'inbox_screen.dart';
 import 'onboarding.dart';
+import 'open.dart' show openBrand;
 import 'report.dart' show contactEmail;
 import 'ui.dart';
 
@@ -325,8 +326,7 @@ class _DealsScreenState extends State<DealsScreen> {
     if (pick.brandId != null) {
       final b = Store.i.brandById[pick.brandId];
       if (b != null) {
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => DealsScreen(brand: b)));
+        openBrand(b);
       }
       return;
     }
@@ -748,8 +748,7 @@ class _DealsScreenState extends State<DealsScreen> {
         final b = live[i];
         return InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => DealsScreen(brand: b))),
+          onTap: () => openBrand(b),
           child: SizedBox(
             width: 54,
             child: Column(
@@ -983,11 +982,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
     Widget row(Brand b) {
       final fav = favs.contains(b.id);
       return InkWell(
-        onTap: b.hasSale
-            ? () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => DealsScreen(brand: b)))
-            : null,
+        onTap: b.hasSale ? () => openBrand(b) : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           child: Row(
@@ -1012,13 +1007,17 @@ class _BrandsScreenState extends State<BrandsScreen> {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: '${plain(b.onSale)} on sale',
+                              text: b.saleText,
                               style: TextStyle(
                                 color: r.green,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            TextSpan(text: ' · up to ${b.maxOff}% off'),
+                            TextSpan(
+                              text: b.manual
+                                  ? ' · up to ${b.maxOff}% off on their website'
+                                  : ' · up to ${b.maxOff}% off',
+                            ),
                           ],
                         ),
                         style: TextStyle(fontSize: 12.5, color: r.muted),
@@ -1027,7 +1026,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
-                          value: b.onSale / top,
+                          value: b.manual ? .15 : b.onSale / top,
                           minHeight: 4,
                           backgroundColor: r.line,
                           color: r.pink,

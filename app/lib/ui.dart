@@ -1684,7 +1684,9 @@ class _FilterSheetState extends State<FilterSheet> {
     }
     final peak = buckets.fold<int>(1, (a, b) => b > a ? b : a);
     final fabrics = allFabrics ? fabricOrder : fabricOrder.take(8).toList();
-    final brandList = Store.i.brands.where((b) => b.hasSale).toList();
+    final brandList = Store.i.brands
+        .where((b) => b.hasSale && !b.manual) // brands with items to filter
+        .toList();
     final brands = allBrands ? brandList : brandList.take(10).toList();
     final maxLabel = f.maxStep == priceSteps.length - 1
         ? 'any'

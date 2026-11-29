@@ -22,6 +22,8 @@ import os
 import re
 import sys
 import time
+
+import robots
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -350,67 +352,23 @@ def fetch_text(url):
         return r.read().decode("utf-8", "ignore")
 
 
-def collect_sfcc(brand):
-    """Salesforce Commerce Cloud stores (e.g. Sapphire): read the sale
-    category's product grid page by page and parse each product tile."""
-    deals, total, size = [], 0, 48
-    base = f"https://{brand['domain']}/on/demandware.store/Sites-{brand['site']}/default/Search-UpdateGrid"
-    for page in range(MAX_PAGES):
-        page_html = fetch_text(f"{base}?cgid={brand['cgid']}&start={page * size}&sz={size}")
-        tiles = page_html.split('<div class="product" data-pid="')[1:]
-        total += len(tiles)
-        for t in tiles:
-            pid = t.split('"', 1)[0]
-            link = re.search(r'<div class="pdp-link">\s*<a[^>]*href="([^"]+)"[^>]*>\s*([^<]+?)\s*</a>', t)
-            sub = re.search(r'<div class="subtitle">\s*([^<]+?)\s*</div>', t)
-            img = re.search(r'data-src="([^"]+)"', t)
-            was = re.search(r'strike-through list">\s*<span class="value[^"]*" content="([\d.]+)"', t)
-            now = re.search(r'class="sales[^"]*">\s*<span class="value[^"]*" content="([\d.]+)"', t)
-            if not (link and was and now):
-                continue
-            price, old = float(now.group(1)), float(was.group(1))
-            if not (0 < price < old):
-                continue
-            title = html.unescape(link.group(2))
-            p = {"title": title, "product_type": sub.group(1) if sub else "", "tags": [], "body_html": ""}
-            gender, category = classify(p, brand.get("gender", "Women"))
-            if category in DROP or JUNK.search(title):
-                continue
-            pieces, kind = pieces_and_kind(p, category)
-            image = html.unescape(img.group(1)).replace("sw=1000&sh=1200", "sw=500&sh=600") if img else None
-            deals.append({
-                "id": f"{brand['id']}-{pid}",
-                "brand": brand["id"],
-                "title": title,
-                "url": f"https://{brand['domain']}{html.unescape(link.group(1))}",
-                "image": image,
-                "price": round(price),
-                "was": round(old),
-                "off": round((old - price) / old * 100),
-                "gender": gender,
-                "category": category,
-                "sizes": [],
-                "colors": colours(p),
-                "pieces": pieces,
-                "kind": kind,
-                "fabric": fabric(p, brand["name"]) if category in ("Ready to Wear", "Unstitched") else None,
-            })
-        if len(tiles) < size:
-            break
-        time.sleep(DELAY)
-    # only the sale grid is readable here, so only sale prices are recorded
-    prices = {d["id"].split("-", 1)[1]: (d["price"], d["was"], None) for d in deals}
-    return deals, total, prices
+def feed_path(brand, page=1):
+    # a brand can be read from one collection (e.g. only its clothing)
+    coll = f"/collections/{brand['collection']}" if brand.get("collection") else ""
+    return f"{coll}/products.json?limit={PAGE_SIZE}&page={page}"
+
+
+def shop_allows(brand):
+    """Does the shop's robots.txt allow reading its product feed?"""
+    return robots.allowed(robots.rules_for(brand["domain"], UA), feed_path(brand))
 
 
 def collect_brand(brand):
-    if brand.get("type") == "sfcc":
-        return collect_sfcc(brand)
+    if brand.get("type") == "manual":   # never read: sale status is set by hand
+        return [], 0, {}
     deals, total, seen, prices = [], 0, set(), {}
     for page in range(1, MAX_PAGES + 1):
-        # a brand can be read from one collection (e.g. only its clothing)
-        coll = f"/collections/{brand['collection']}" if brand.get("collection") else ""
-        url = f"https://{brand['domain']}{coll}/products.json?limit={PAGE_SIZE}&page={page}"
+        url = f"https://{brand['domain']}{feed_path(brand, page)}"
         try:
             products = fetch_json(url).get("products", [])
         except urllib.error.HTTPError as e:
@@ -540,6 +498,14 @@ def main():
     all_deals, summary, failures = [], [], 0
     # Read up to WORKERS brands at the same time. Each brand's own pages are
     # still fetched one by one with a pause, so no single site is hammered.
+    # brands whose websites don't allow automated reading: only a sale status
+    # set by hand (manual_sales.json), never their products
+    manual = json.loads((ROOT / "manual_sales.json").read_text())
+    for b in brands:
+        if b.get("type") != "manual" and not shop_allows(b):
+            print(f"  ! {b['name']}: robots.txt doesn't allow reading its products; skipped")
+            b["type"], b["blocked"] = "manual", "robots.txt"
+
     def run(b):
         try:
             return collect_brand(b)
@@ -577,6 +543,11 @@ def main():
             # when this brand's sale started (first run with deals after a run without)
             "sale_since": (old.get("sale_since") or now) if deals else None,
         }
+        if b.get("type") == "manual":
+            m = manual.get(b["id"]) or {}
+            live = bool(m.get("live"))
+            info.update(manual=True, sale_live=live, max_off=int(m.get("max_off") or 0) if live else 0,
+                        sale_since=(old.get("sale_since") or now) if live else None)
         summary.append(info)
         print(f"{b['name']:22} {total:5} products  {len(deals):5} on sale  up to {info['max_off']}% off")
 

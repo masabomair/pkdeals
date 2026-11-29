@@ -72,4 +72,24 @@ void main() {
       ]);
     });
   });
+
+  test('a sale set by hand alerts with a link to the website', () {
+    final before = {
+      'khaadi': {'on_sale': 0, 'max_off': 0},
+    };
+    final brands = [
+      {
+        'id': 'khaadi',
+        'name': 'Khaadi',
+        'on_sale': 0,
+        'max_off': 50,
+        'manual': true,
+        'sale_live': true,
+      },
+    ];
+    final a = saleChanges(before, brands, {'khaadi'});
+    expect(a.single.title, 'Khaadi sale is live!');
+    expect(a.single.body, contains("Khaadi's website"));
+    expect(snapshotOf(brands)['khaadi']['on_sale'], 1);
+  });
 }

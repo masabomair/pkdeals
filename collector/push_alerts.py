@@ -35,7 +35,10 @@ def detect(state, fresh, mode, now=None):
     new_state = {k: dict(v) for k, v in state.items()}
     alerts = []
     for bid, f in fresh.items():
-        on_sale, max_off = f["on_sale"], f["max_off"]
+        max_off = f["max_off"]
+        # a brand set by hand has no item count, only "sale live"
+        on_sale = f["on_sale"] or (1 if f.get("live") else 0)
+        manual = f.get("manual", False)
         st = new_state.get(bid)
         if st is None:  # first time we see this brand: remember, don't alert
             new_state[bid] = {"on": on_sale > 0, "max": max_off, "last": 0}
@@ -44,6 +47,8 @@ def detect(state, fresh, mode, now=None):
         alert = None
         if on_sale > 0 and not st["on"]:
             alert = (f"{f['name']} sale is live!",
+                     f"Up to {max_off}% off on {f['name']}'s website. Tap to shop."
+                     if manual else
                      f"{on_sale:,} items on sale, up to {max_off}% off. Tap to see the deals."
                      if mode == "full" else
                      f"Up to {max_off}% off. Tap to see the deals.")
@@ -68,6 +73,8 @@ def quick_scan(brands):
     sys.path.insert(0, str(ROOT))
     import collect
     collect.MAX_PAGES = 1
+    # brands set by hand, and shops whose robots.txt doesn't allow it, aren't read
+    brands = [b for b in brands if b.get("type") != "manual" and collect.shop_allows(b)]
 
     def one(b):
         try:
@@ -84,7 +91,8 @@ def quick_scan(brands):
 
 def full_scan(path):
     data = json.loads(Path(path).read_text())
-    return {b["id"]: {"name": b["name"], "on_sale": b.get("on_sale", 0), "max_off": b.get("max_off", 0)}
+    return {b["id"]: {"name": b["name"], "on_sale": b.get("on_sale", 0), "max_off": b.get("max_off", 0),
+                      "live": b.get("sale_live", False), "manual": b.get("manual", False)}
             for b in data["brands"] if not b.get("error")}
 
 

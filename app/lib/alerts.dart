@@ -41,7 +41,8 @@ List<SaleAlert> saleChanges(
   for (final b in brands) {
     final id = b['id'] as String;
     final name = b['name'] as String? ?? id;
-    final onSale = (b['on_sale'] ?? 0) as int;
+    final onSale = _onSale(b);
+    final manual = b['manual'] == true; // sale set by hand: no item count
     final maxOff = (b['max_off'] ?? 0) as int;
     final old = before[id] as Map<String, dynamic>?;
     if (old == null || !favs.contains(id) || onSale == 0) continue;
@@ -52,7 +53,9 @@ List<SaleAlert> saleChanges(
         SaleAlert(
           id,
           '$name sale is live!',
-          '${plain(onSale)} items on sale, up to $maxOff% off. Tap to see the deals.',
+          manual
+              ? 'Up to $maxOff% off on $name\'s website. Tap to shop.'
+              : '${plain(onSale)} items on sale, up to $maxOff% off. Tap to see the deals.',
         ),
       );
     } else if (maxOff >= wasMax + 10) {
@@ -130,10 +133,16 @@ SaleAlert? itemChange(
   return null;
 }
 
+/// Items on sale; a brand set by hand counts as 1 while its sale is live.
+int _onSale(Map<String, dynamic> b) {
+  final n = (b['on_sale'] ?? 0) as int;
+  return n > 0 ? n : (b['sale_live'] == true ? 1 : 0);
+}
+
 Map<String, dynamic> snapshotOf(List<Map<String, dynamic>> brands) => {
   for (final b in brands)
     b['id'] as String: {
-      'on_sale': (b['on_sale'] ?? 0) as int,
+      'on_sale': _onSale(b),
       'max_off': (b['max_off'] ?? 0) as int,
     },
 };

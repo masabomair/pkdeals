@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'data.dart';
 import 'screens.dart';
@@ -29,6 +30,15 @@ Future<void> openPayload(String payload) async {
   }
   final b = Store.i.brandById[payload];
   if (b == null) return;
+  openBrand(b);
+}
+
+/// A brand's deals; for a brand set by hand (no items), its own website.
+void openBrand(Brand b) {
+  if (b.manual) {
+    launchUrl(Uri.parse(b.website), mode: LaunchMode.externalApplication);
+    return;
+  }
   navigatorKey.currentState?.push(
     MaterialPageRoute(builder: (_) => DealsScreen(brand: b)),
   );

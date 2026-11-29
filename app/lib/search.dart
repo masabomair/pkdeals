@@ -299,7 +299,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: TextStyle(fontWeight: FontWeight.w600, color: r.ink),
               ),
               subtitle: Text(
-                '${plain(b.onSale)} on sale · up to ${b.maxOff}% off',
+                '${b.saleText} · up to ${b.maxOff}% off',
                 style: TextStyle(color: r.muted, fontSize: 12.5),
               ),
               onTap: () => Navigator.pop(context, SearchPick(brandId: b.id)),
@@ -327,7 +327,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 leading: Monogram(b.id, b.name, size: 38),
                 title: highlight(b.name),
                 subtitle: Text(
-                  '${plain(b.onSale)} on sale · up to ${b.maxOff}% off',
+                  '${b.saleText} · up to ${b.maxOff}% off',
                   style: TextStyle(color: r.muted, fontSize: 12.5),
                 ),
                 trailing: Icon(Icons.chevron_right, color: r.muted),

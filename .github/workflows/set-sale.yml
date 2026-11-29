@@ -1,0 +1,58 @@
+name: Set a sale
+
+# For brands whose websites don't allow automated reading (Khaadi, Sapphire,
+# Bareeze): Actions tab -> "Set a sale" -> Run workflow. Pick the brand, tick
+# "Sale is live" and enter the biggest discount. The next data round (within
+# about 25 minutes) shows it in the app and sends the push alert to everyone
+# who follows the brand. Run it again with the box unticked when the sale ends.
+on:
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: Brand
+        type: choice
+        options: [khaadi, sapphire, bareeze]
+      live:
+        description: Sale is live
+        type: boolean
+        default: true
+      max_off:
+        description: Biggest discount in % (e.g. 50)
+        type: number
+        default: 50
+
+permissions:
+  contents: write
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Update the sale
+        env:
+          BRAND: ${{ inputs.brand }}
+          LIVE: ${{ inputs.live }}
+          MAX_OFF: ${{ inputs.max_off }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = "collector/manual_sales.json"
+          d = json.load(open(p))
+          live = os.environ["LIVE"] == "true"
+          off = max(0, min(95, int(float(os.environ["MAX_OFF"] or 0))))
+          d[os.environ["BRAND"]] = {"live": live, "max_off": off if live else 0}
+          json.dump(d, open(p, "w"), indent=2)
+          open(p, "a").write("\n")
+          print(os.environ["BRAND"], d[os.environ["BRAND"]])
+          PY
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898799+github-actions[bot]@users.noreply.github.com"
+          git add collector/manual_sales.json
+          git commit -m "Set sale: ${{ inputs.brand }} live=${{ inputs.live }} up to ${{ inputs.max_off }}%" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
