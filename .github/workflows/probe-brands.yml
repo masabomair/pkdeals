@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: pip install -q -r collector/requirements.txt
-      - run: python tools/probe100.py
+      - run: python tools/test_new_brands.py senorita,shaposh,beone,popularstyle,oaks,sheep,johra,lsm,babyplanet,sanaulla,threadsmotifs,change,mahnur,humdum,asifanabeel,pinktree,royalfashion,lajwanti,flossie,binsaeed,charizma,image,nayna,lulusar,emaanadeel,minahasan,kanwalmalik
