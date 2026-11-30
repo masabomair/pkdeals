@@ -38,7 +38,7 @@ MAX_PAGES = 100         # Shopify's own ceiling: 100 pages = 25,000 products per
 DELAY = 1.0             # seconds between one brand's page requests, to be polite
 WORKERS = 8             # brands read at the same time
 
-KIDS = re.compile(r"\b(kids?|boys?|girls?|junior|infants?|baby|toddler|newborn)\b", re.I)
+KIDS = re.compile(r"\b(kids?|boys?|girls?|junior|infants?|baby(?!\s*(?:pink|blue|doll|grey|gray))|toddler|newborn)\b", re.I)
 MEN = re.compile(r"\b(men|mens|men's|male|gents|man)\b", re.I)
 WOMEN = re.compile(r"\b(women|womens|women's|ladies|female|woman)\b", re.I)
 NON_CLOTHING = [
@@ -215,16 +215,54 @@ GIRL = re.compile(r"\b(girls?|baby ?girls?|daughters?|frocks?)\b", re.I)
 BOY = re.compile(r"\b(boys?|baby ?boys?|sons?)\b", re.I)
 
 
+# clothes that, for kids in Pakistan, are girls' or boys' things
+GIRL_ITEM = re.compile(r"\b(frocks?|dupattas?|kurtis?|lehn?gas?|lehengas?|ghararas?|shararas?|skirts?|tights|"
+                       r"leggings|peplum|gowns?|maxi|capes?|cape-style|angrakha|long scarf)\b", re.I)
+BOY_ITEM = re.compile(r"\b(waist ?coats?|sherwanis?|prince ?coat|kurta ?(?:shalwar|pajama|pyjama))\b", re.I)
+
+
 def kid_of(p):
-    """For kids' items: "B" (boys), "G" (girls) or None (both / can't tell),
-    from the title first, then the product type, then the tags."""
-    for text in (p.get("title") or "", p.get("product_type") or "", " ".join(p.get("tags") or [])):
+    """For kids' items: "B" (boys), "G" (girls) or None (both / can't tell).
+    Decided by, in order: the title, then the product type, saying boys or
+    girls; the tags (those naming only boys against those naming only girls);
+    clothes that are girls' or boys' things (frock, dupatta / waistcoat...).
+    A brand's own pattern fills in the rest later (settle_kids)."""
+    title, ptype = p.get("title") or "", p.get("product_type") or ""
+    tags = [str(t) for t in (p.get("tags") or [])]
+    for text in (title, ptype):
         g, b = GIRL.search(text), BOY.search(text)
         if g and not b:
             return "G"
         if b and not g:
             return "B"
+    gv = sum(1 for t in tags if GIRL.search(t) and not BOY.search(t))
+    bv = sum(1 for t in tags if BOY.search(t) and not GIRL.search(t))
+    if gv != bv:
+        return "G" if gv > bv else "B"
+    text = " ".join([title, ptype, *tags])
+    g, b = GIRL_ITEM.search(text), BOY_ITEM.search(text)
+    if g and not b:
+        return "G"
+    if b and not g:
+        return "B"
     return None
+
+
+def settle_kids(deals, brand):
+    """Kids' items a brand doesn't label: a brand that sells only girls' (or
+    only boys') kids clothes - set in brands.json as kid_default, or seen
+    from 90%+ of its labelled items - gets that for the rest."""
+    kids = [d for d in deals if d["gender"] == "Kids"]
+    default = brand.get("kid_default")
+    clear = Counter(d["kid"] for d in kids if d["kid"])
+    if not default and sum(clear.values()) >= 20:
+        top, n = clear.most_common(1)[0]
+        if n / sum(clear.values()) >= 0.9:
+            default = top
+    if default:
+        for d in kids:
+            if d["kid"] is None:
+                d["kid"] = default
 
 
 def classify(p, default_gender="Women"):
@@ -407,6 +445,7 @@ def collect_brand(brand):
         if len(products) < PAGE_SIZE:
             break
         time.sleep(DELAY)
+    settle_kids(deals, brand)
     return deals, total, prices
 
 
