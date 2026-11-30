@@ -1,0 +1,10 @@
+name: Sanaulla collections
+on:
+  push:
+    branches: [sn-probe2]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/sn2.py
