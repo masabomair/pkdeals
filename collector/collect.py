@@ -251,11 +251,15 @@ def kid_of(p):
 def settle_kids(deals, brand):
     """Kids' items a brand doesn't label: a brand that sells only girls' (or
     only boys') kids clothes - set in brands.json as kid_default, or seen
-    from 90%+ of its labelled items - gets that for the rest."""
+    from 90%+ of its labelled items when those are at least half - gets
+    that for the rest."""
     kids = [d for d in deals if d["gender"] == "Kids"]
     default = brand.get("kid_default")
     clear = Counter(d["kid"] for d in kids if d["kid"])
-    if not default and sum(clear.values()) >= 20:
+    unclear = sum(1 for d in kids if d["kid"] is None)
+    # only when the brand labels at least as many as it leaves unlabelled
+    # (Saya labels its boys' suits and not its girls' lawn shirts)
+    if not default and sum(clear.values()) >= 20 and sum(clear.values()) >= unclear:
         top, n = clear.most_common(1)[0]
         if n / sum(clear.values()) >= 0.9:
             default = top
