@@ -1,0 +1,10 @@
+name: Data after
+on:
+  push:
+    branches: [data-after]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/after.py
