@@ -228,3 +228,33 @@ class AppointmentOnly(unittest.TestCase):
         self.assertIsNone(to_deal(BRAND, p))
         q = {**product(("S", 9000, 15000)), "title": "Festive Formal", "product_type": "Formals"}
         self.assertIsNotNone(to_deal(BRAND, q))
+
+
+class QaFindings(unittest.TestCase):
+    """Items found in testing that aren't clothes (BUG-01, BUG-06)."""
+
+    def cat(self, t, ptype=""):
+        from collect import classify
+        return classify({"title": t, "product_type": ptype, "tags": []}, "Kids")[1]
+
+    def test_baby_extras_and_mats_are_dropped(self):
+        from collect import DROP
+        for t in ["Boys Islamic Prayer Mat -Blue", "Kids Prayer Mat", "Baby Wrapping Sheet",
+                  "Infant Wrapping Sheet | 0M+", "Baby Mittens 0-3M", "Bibs Baby Deer - Powd.Blue",
+                  "Baby Cotton Bib/Apron | 3M+", "Caps FAIRY HERE-Orch.Bloom", "Girl Booties (MTG-102)",
+                  "Flower Scrunchie", "Custom Size"]:
+            self.assertIn(self.cat(t), DROP, t)
+
+    def test_clothes_that_mention_them_stay(self):
+        from collect import DROP
+        for t in ["Baby Soft Romper With Bib Crabs Orange - Sunshine", "EMBROIDERED BIB FROCK",
+                  "Infant Boys Cotton Jersey Jungle Friends (T-Shirt+Pajama+Bib)- Off White/Grey",
+                  "Baby Monkey Hooded Plush Romper With Booties Cream & Mustard - Sunshine",
+                  "Cap Sleeve Lawn Shirt", "Blanket Stitch Sweater"]:
+            self.assertNotIn(self.cat(t), DROP, t)
+
+    def test_grown_up_item_priced_like_an_add_on_is_dropped(self):
+        cheap = {**product(("S", 55, 110)), "title": "Bareeha", "product_type": ""}
+        self.assertIsNone(to_deal(BRAND, cheap))
+        kids = {**product(("2-3Y", 208, 695)), "title": "Infant Girls Basic Tights", "product_type": ""}
+        self.assertIsNotNone(to_deal({**BRAND, "gender": "Kids"}, kids))

@@ -130,6 +130,17 @@ const _stitched = {
   'sila',
 };
 
+/// Garments asked for by name, matched in the title ("kurta" also finds
+/// "kurtas"; kurti stays separate).
+const _named = <String, String>{
+  'kurta': 'kurta',
+  'kurtas': 'kurta',
+  'kurtay': 'kurta',
+  'kurte': 'kurta',
+  'kurti': 'kurti',
+  'kurtis': 'kurti',
+};
+
 const _kinds = <String, String>{
   'kurta': 'Shirts & Tops',
   'kurtas': 'Shirts & Tops',
@@ -790,6 +801,15 @@ Understood understand(String text, List<Brand> brands) {
     final k = _kinds[w];
     if (k != null && f.kinds.add(k)) labels.add(k);
   }
+  // a named garment ("kurta", "kurti") narrows Shirts & Tops to that garment
+  final named = <String>{
+    for (final w in words)
+      if (_named[w] != null) _named[w]!,
+  };
+  if (named.isNotEmpty) {
+    labels.remove('Shirts & Tops');
+    labels.addAll(named.map((n) => n == 'kurta' ? 'Kurta' : 'Kurti'));
+  }
   for (final w in words) {
     final fab = _fabrics[w];
     if (fab != null && f.fabrics.add(fab)) labels.add(fab);
@@ -931,6 +951,7 @@ Understood understand(String text, List<Brand> brands) {
     'junaid',
   };
   final extra = [
+    ...named,
     for (final w in words)
       if (!known.contains(w) && !RegExp(r'^\d').hasMatch(w) && w.length >= 3) w,
   ];

@@ -130,6 +130,10 @@ void main() {
     expect(u.filters.colors, {'Black'});
     expect(u.filters.kinds, {'Shirts & Tops'});
     expect(u.filters.priceMax, 3000);
+    // "kurta" is kept, so black T-shirts don't come first
+    expect(u.extra, contains('kurta'));
+    expect(u.labels, contains('Kurta'));
+    expect(u.labels, isNot(contains('Shirts & Tops')));
     final w = understand('behen ki shadi ke liye jora', brands);
     expect(w.filters.gender, 'Women');
     expect(w.filters.kinds, {'Suits & Sets'});

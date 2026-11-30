@@ -939,19 +939,7 @@ class _ProductSheetState extends State<ProductSheet> {
           top: 12 + topInset,
           child: Row(
             children: [
-              // phones: share sits in the bottom bar instead
-              if (widget.wide) ...[
-                IconButton.filled(
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Rang.ink,
-                  ),
-                  onPressed: () => shareDeal(d, price: price, was: was),
-                  icon: const Icon(Icons.share_outlined),
-                  tooltip: 'Share',
-                ),
-                const SizedBox(width: 6),
-              ],
+              // share sits in the bottom bar on every screen size
               IconButton.filled(
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white,

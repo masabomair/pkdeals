@@ -35,14 +35,16 @@ Future<void> openPayload(String payload) async {
   openBrand(b);
 }
 
+/// A brand's own website (tagged so the brand sees the visit came from us).
+void openBrandSite(Brand b) {
+  Track.event('shop_click', {'brand': b.id, if (b.manual) 'manual': 1});
+  launchUrl(Uri.parse(tagged(b.website)), mode: LaunchMode.externalApplication);
+}
+
 /// A brand's deals; for a brand set by hand (no items), its own website.
 void openBrand(Brand b) {
   if (b.manual) {
-    Track.event('shop_click', {'brand': b.id, 'manual': 1});
-    launchUrl(
-      Uri.parse(tagged(b.website)),
-      mode: LaunchMode.externalApplication,
-    );
+    openBrandSite(b);
     return;
   }
   navigatorKey.currentState?.push(

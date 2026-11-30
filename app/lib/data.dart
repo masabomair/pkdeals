@@ -432,13 +432,17 @@ class Prefs {
   static late SharedPreferences _p;
   static Future<void> init() async {
     _p = await SharedPreferences.getInstance();
-    // people who used the app before first-run setup existed skip it
+    // people who used the app before first-run setup existed skip it, but
+    // not someone who started setup and closed the app halfway: their data
+    // (deals loaded during setup) looks the same, so setup marks itself
     if (!_p.containsKey('onboarded') &&
+        !_p.containsKey('setupStarted') &&
         (_p.containsKey('lastSnapshot') ||
             _p.containsKey('saved') ||
             _p.containsKey('favBrands'))) {
       await _p.setBool('onboarded', true);
     }
+    if (!onboarded) await _p.setBool('setupStarted', true);
   }
 
   /// First-run setup finished (or skipped).

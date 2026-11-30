@@ -43,9 +43,14 @@ MEN = re.compile(r"\b(men|mens|men's|male|gents|man)\b", re.I)
 WOMEN = re.compile(r"\b(women|womens|women's|ladies|female|woman)\b", re.I)
 NON_CLOTHING = [
     ("Footwear", re.compile(r"shoe|footwear|sandal|slipper|sneaker|heels|loafer|chappal|khussa|\bslides?\b|clogs?\b|flip ?flops?|crocs\b|\bboots?\b(?![\s-]*cut)|peshawari", re.I)),
-    ("Bags & Accessories", re.compile(r"\bbags?\b|accessor|jewel|wallet|belt|cap\b|scarf|scarv|head ?wear|sock|watch|sunglass|stitching|pocket ?squares?|cuff ?links?|neck ?ties?|bow ?ties?|\bties?\b(?![\s-]*(?:dye|&\s*dye|and\s*dye))|hair ?(?:band|clip|pin)|bracelet|earrings?|necklace|keychain|mask\b", re.I)),
+    ("Bags & Accessories", re.compile(r"\bbags?\b|accessor|jewel|wallet|belt|\bcaps?\b(?![\s-]*sleeves?)|scrunch|scarf|scarv|head ?wear|sock|watch|sunglass|stitching|pocket ?squares?|cuff ?links?|neck ?ties?|bow ?ties?|\bties?\b(?![\s-]*(?:dye|&\s*dye|and\s*dye))|hair ?(?:band|clip|pin)|bracelet|earrings?|necklace|keychain|mask\b", re.I)),
     ("Fragrance & Beauty", re.compile(r"fragrance|perfume|scent|beauty|cosmetic|makeup|salt\b|body mist|nail|lipstick|lotion|deodorant|\bgel\b|serum|(?:face|hand|night|day|eye|skin)\s*cream|face ?wash|shampoo|\bsoap\b|\battar\b|cologne|body spray", re.I)),
-    ("Home", re.compile(r"\bhome\b|bed ?sheet|bedding|duvet|cushion|towel|curtain|quilt", re.I)),
+    ("Home", re.compile(r"\bhome\b|bed ?sheet|bedding|duvet|cushion|towel|curtain|quilt|prayer ?mats?|janamaz", re.I)),
+    # baby extras sold with kids' clothes; skipped when the title names a
+    # garment ("Romper With Bib", "Bib Frock" stay)
+    ("Baby extras", re.compile(r"\bbibs?\b|wrapping sheets?|swaddle|mittens?|\bbooties\b", re.I)),
+    # not products: a tailoring add-on, gift cards
+    ("Add-ons", re.compile(r"\bcustom(?:ised|ized)? siz(?:e|ing)\b|customi[sz]ation charges?|gift ?cards?|gift ?wrap", re.I)),
 ]
 # clothes that, for grown-ups, are women's or men's things
 WOMEN_ITEM = re.compile(r"\b(dupattas?|kurtis?|frocks?|lehn?gas?|lehengas?|sarees?|saris?|abayas?|gowns?|skirts?|peplum|maxi|ladies)\b", re.I)
@@ -56,7 +61,10 @@ STITCHED = re.compile(r"(?<!un)(?<!un-)(?<!un )stitched|\bpret\b|\brtw\b|ready[\
 UNSTITCHED_TAGS = {"unstitched", "un-stitched", "unstitch", "ready to stitch", "rts", "fabric", "fabrics"}
 SIZE_OPT = re.compile(r"size|\bage\b|waist", re.I)
 NOT_SIZE_OPT = re.compile(r"colou?r|shade|fabric|material|title|style|piece", re.I)
-DROP = {"Footwear", "Bags & Accessories", "Home"}   # not shown in the app
+DROP = {"Footwear", "Bags & Accessories", "Home", "Baby extras", "Add-ons"}   # not shown in the app
+# grown-up clothes never cost this little: below it is an add-on, a sample or
+# a price in another currency (Qalamkar lists some items in dollars)
+MIN_ADULT_PRICE = 300
 # clearly a garment: words like "Beauty" or "Salt" in its name (a frock
 # called "Beauty", a "Salt & Pepper" tee) don't make it a beauty product
 GARMENT = re.compile(r"shirt|\btees?\b|kurta|kurti|\bsuit|frock|pa?jama|pyjama|trouser|jeans|dress|jumpsuit|"
@@ -318,7 +326,7 @@ def classify(p, default_gender="Women"):
 
     for name, rx in NON_CLOTHING:
         if rx.search(main):
-            if name == "Fragrance & Beauty" and GARMENT.search(title):
+            if name in ("Fragrance & Beauty", "Baby extras", "Add-ons") and GARMENT.search(title):
                 continue
             return gender, name
     # the product's own title decides first, then its type, then exact tags
@@ -409,6 +417,8 @@ def to_deal(brand, p):
         img += ("&" if "?" in img else "?") + "width=500"
     gender, category = classify(p, brand.get("gender", "Women"))
     if category in DROP:
+        return None
+    if gender != "Kids" and price < MIN_ADULT_PRICE:
         return None
     pieces, kind = pieces_and_kind(p, category)
     return {

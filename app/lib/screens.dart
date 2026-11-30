@@ -22,7 +22,7 @@ import 'taste.dart';
 import 'inbox.dart';
 import 'inbox_screen.dart';
 import 'onboarding.dart';
-import 'open.dart' show openBrand;
+import 'open.dart' show openBrand, openBrandSite;
 import 'report.dart' show contactEmail;
 import 'ui.dart';
 
@@ -1029,7 +1029,8 @@ class _BrandsScreenState extends State<BrandsScreen> {
     Widget row(Brand b) {
       final fav = favs.contains(b.id);
       return InkWell(
-        onTap: b.hasSale ? () => openBrand(b) : null,
+        // no sale: the brand's own website, so the row still goes somewhere
+        onTap: () => b.hasSale ? openBrand(b) : openBrandSite(b),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           child: Row(
