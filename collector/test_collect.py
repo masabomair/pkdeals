@@ -173,3 +173,11 @@ class KidsPattern(unittest.TestCase):
         deals = [{"gender": "Kids", "kid": "B"} for _ in range(110)] + [{"gender": "Kids", "kid": None} for _ in range(480)]
         settle_kids(deals, {"id": "saya"})
         self.assertIsNone(deals[-1]["kid"])
+
+
+class KidPages(unittest.TestCase):
+    def test_gender_field_on_page(self):
+        from collect import KID_FIELD
+        self.assertEqual(KID_FIELD.search('<span>Gender:</span> <b>Girls</b>').group(1), "Girls")
+        self.assertEqual(KID_FIELD.search('Gender Boys').group(1), "Boys")
+        self.assertIsNone(KID_FIELD.search('Fabric: Lawn'))

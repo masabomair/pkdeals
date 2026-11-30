@@ -450,10 +450,51 @@ def collect_brand(brand):
             break
         time.sleep(DELAY)
     settle_kids(deals, brand)
+    if brand.get("kid_page") and KID_PAGES:
+        kids_from_pages(brand, deals)
     return deals, total, prices
 
 
 HISTORY = Path(os.environ.get("HISTORY_DIR") or ROOT.parent / "history")
+
+# Some shops (Sanaulla) show "Gender: Girls/Boys" only on the product page.
+# For their unlabelled kids' items the page is read, politely: at most
+# KID_PAGE_LIMIT pages a round, a pause between them, and every answer kept
+# (with the price history), so each product is read once. Off in the quick
+# sale check.
+KID_PAGES = False
+KID_PAGE_LIMIT = 30
+KID_FIELD = re.compile(r"Gender\s*:?\s*(?:<[^>]*>\s*)*(Girls?|Boys?)\b", re.I)
+
+
+def kids_from_pages(brand, deals):
+    f = HISTORY / f"kids-{brand['id']}.json"
+    try:
+        known = json.loads(f.read_text()) if f.exists() else {}
+    except ValueError:
+        known = {}
+    rules = robots.rules_for(brand["domain"], UA)
+    asked = 0
+    for d in deals:
+        if d["gender"] != "Kids" or d["kid"] is not None:
+            continue
+        pid = d["id"].split("-", 1)[1]
+        if pid not in known and asked < KID_PAGE_LIMIT:
+            path = d["url"].split(brand["domain"], 1)[-1]
+            if not robots.allowed(rules, path):
+                continue
+            asked += 1
+            try:
+                page = fetch_text(d["url"])
+                m = KID_FIELD.search(page)
+                known[pid] = m.group(1)[0].upper() if m else "U"   # U: page doesn't say
+            except Exception:  # noqa: BLE001 - try again next round
+                pass
+            time.sleep(2)
+        if known.get(pid) in ("G", "B"):
+            d["kid"] = known[pid]
+    if HISTORY.is_dir():
+        f.write_text(json.dumps(known, sort_keys=True))
 
 
 def update_history(old_lines, prices, stamp):
@@ -558,6 +599,8 @@ def main():
     all_deals, summary, failures = [], [], 0
     # Read up to WORKERS brands at the same time. Each brand's own pages are
     # still fetched one by one with a pause, so no single site is hammered.
+    global KID_PAGES
+    KID_PAGES = True   # full rounds only (the quick sale check leaves it off)
     # brands whose websites don't allow automated reading: only a sale status
     # set by hand (manual_sales.json), never their products
     manual = json.loads((ROOT / "manual_sales.json").read_text())
