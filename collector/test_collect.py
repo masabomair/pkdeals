@@ -133,3 +133,43 @@ class KidOf(unittest.TestCase):
         self.assertEqual(kid_of({"title": "Printed Tee", "tags": ["kids", "girls"]}), "G")
         self.assertIsNone(kid_of({"title": "Unisex Hoodie", "tags": ["boys", "girls"]}))
         self.assertIsNone(kid_of({"title": "Thermal Set", "tags": []}))
+
+
+class KidsBetter(unittest.TestCase):
+    def test_tags_vote(self):
+        from collect import kid_of
+        p = {"title": "Infant Kurta Shalwar", "product_type": "Infant Shalwar Kameez",
+             "tags": ["Boys Shalwar Kameez", "boys-eastern", "girls-western&boys-eastern-western"]}
+        self.assertEqual(kid_of(p), "B")
+
+    def test_clothes_words(self):
+        from collect import kid_of
+        self.assertEqual(kid_of({"title": "Kids 2 Piece Suit", "tags": ["Dupatta", "Kids"]}), "G")
+        self.assertEqual(kid_of({"title": "Brown Waist Coat KWC-11", "product_type": "Kids", "tags": []}), "B")
+
+    def test_brand_pattern(self):
+        from collect import settle_kids
+        deals = [{"gender": "Kids", "kid": "G"} for _ in range(30)] + [{"gender": "Kids", "kid": None}]
+        settle_kids(deals, {"id": "senorita"})
+        self.assertEqual(deals[-1]["kid"], "G")
+        only = [{"gender": "Kids", "kid": None}]
+        settle_kids(only, {"id": "sheep", "kid_default": "G"})
+        self.assertEqual(only[0]["kid"], "G")
+        mixed = [{"gender": "Kids", "kid": "G"}] * 15 + [{"gender": "Kids", "kid": "B"}] * 15 + [{"gender": "Kids", "kid": None}]
+        settle_kids(mixed, {"id": "x"})
+        self.assertIsNone(mixed[-1]["kid"])
+
+    def test_baby_pink_is_a_colour(self):
+        from collect import classify
+        g, _ = classify({"title": "Baby Pink Unstitched Fabric", "product_type": "Men", "tags": []})
+        self.assertEqual(g, "Men")
+        g, _ = classify({"title": "Baby Romper", "product_type": "", "tags": []})
+        self.assertEqual(g, "Kids")
+
+
+class KidsPattern(unittest.TestCase):
+    def test_few_labels_dont_decide_for_many(self):
+        from collect import settle_kids
+        deals = [{"gender": "Kids", "kid": "B"} for _ in range(110)] + [{"gender": "Kids", "kid": None} for _ in range(480)]
+        settle_kids(deals, {"id": "saya"})
+        self.assertIsNone(deals[-1]["kid"])
