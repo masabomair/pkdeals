@@ -21,6 +21,7 @@ with cf.ThreadPoolExecutor(8) as ex:
     res = list(ex.map(run, brands))
 tot = collections.Counter()
 for bid, kids, err in res:
+    if err: print("ERR", bid, err)
     if not kids: continue
     c = collections.Counter(d['kid'] for d in kids); tot.update(c)
     print(f"BRAND {bid:16} kids={len(kids):5} boys={c['B']:5} girls={c['G']:5} unclear={c[None]:5}")
