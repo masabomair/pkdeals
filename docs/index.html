@@ -44,9 +44,9 @@
   <p class="lead">Every discount from 100+ Pakistani clothing brands in one app. Get a notification when your favourite brand's sale starts.</p>
 
   <div class="ctas">
-  <a class="btn primary apk" href="https://github.com/masabomair/pkdeals/releases/latest/download/SaleMela.apk">
+  <a class="btn primary apk" id="apk" href="https://github.com/masabomair/pkdeals/releases/latest/download/SaleMela.apk">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-    Download APK for Android
+    <span id="apklabel">Download APK for Android</span>
   </a>
   <a class="btn secondary web" href="app/">Use Sale Mela on the web</a>
   </div>
@@ -70,6 +70,14 @@
   <p style="text-align:center;margin-top:6px;font-size:13px;color:var(--muted)"><a href="privacy.html" style="color:inherit">Privacy policy</a> · <a href="delete-account.html" style="color:inherit">Delete account</a></p>
 </main>
 <script>
+  // the newest APK with its version in the file name (e.g. SaleMela-3.4.0.apk)
+  fetch('https://api.github.com/repos/masabomair/pkdeals/releases/latest').then(r => r.json()).then(rel => {
+    const a = (rel.assets || []).find(x => /^SaleMela-[\d.]+\.apk$/.test(x.name));
+    if (!a) return;
+    document.getElementById('apk').href = a.browser_download_url;
+    document.getElementById('apklabel').textContent =
+      'Download APK for Android (v' + a.name.replace('SaleMela-', '').replace('.apk', '') + ')';
+  }).catch(() => {});
   fetch('data/brands.json').then(r => r.json()).then(d => {
     const on = d.brands.filter(b => b.on_sale > 0);
     const items = on.reduce((n, b) => n + b.on_sale, 0);

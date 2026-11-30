@@ -60,22 +60,28 @@ jobs:
         run: flutter build appbundle --release --dart-define=DATA_URL=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
       - name: Rename APK and bundle
         run: |
+          # the version from pubspec.yaml (e.g. 3.4.0) goes in the file name, so
+          # downloads can't be mixed up; SaleMela.apk stays for older links
+          VER=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
           cp build/app/outputs/flutter-apk/app-release.apk ../SaleMela.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "../SaleMela-$VER.apk"
           if [ -f build/app/outputs/bundle/release/app-release.aab ]; then cp build/app/outputs/bundle/release/app-release.aab ../SaleMela.aab; fi
       - uses: actions/upload-artifact@v7
         with:
           name: SaleMela-apk
           if-no-files-found: ignore
           path: |
-            SaleMela.apk
+            SaleMela*.apk
             SaleMela.aab
       - name: Publish as a release (easy phone download)
         if: github.ref == 'refs/heads/apk-build' || github.ref == 'refs/heads/play-build' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Sale Mela build ${{ github.run_number }}
+          name: Sale Mela ${{ env.APP_VERSION }} (build ${{ github.run_number }})
           fail_on_unmatched_files: false
           files: |
+            SaleMela-${{ env.APP_VERSION }}.apk
             SaleMela.apk
             SaleMela.aab
