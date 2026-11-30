@@ -1,0 +1,10 @@
+name: Data stats
+on:
+  push:
+    branches: [data-stats]
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/stats.py
