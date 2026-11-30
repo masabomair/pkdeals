@@ -96,6 +96,28 @@ const _kids = {
   'juniors',
 };
 const _ageWords = {'year', 'years', 'yr', 'yrs', 'old', 'little', 'small'};
+const _girlWords = {
+  'daughter',
+  'daughters',
+  'beti',
+  'betiyan',
+  'betiyon',
+  'bachi',
+  'bachiyan',
+  'bachiyon',
+  'niece',
+  'granddaughter',
+};
+const _boyWords = {
+  'son',
+  'sons',
+  'beta',
+  'betay',
+  'boy',
+  'boys',
+  'nephew',
+  'grandson',
+};
 
 const _unstitched = {'unstitched', 'unstiched', 'unstitch', 'fabric', 'kapra'};
 const _stitched = {
@@ -491,7 +513,10 @@ String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 const _urdu = <String, String>{
   // who it's for
   'bacha': 'kids', 'bachay': 'kids', 'bache': 'kids', 'bachon': 'kids',
-  'bachy': 'kids', 'bachi': 'kids', 'bachiyan': 'kids', 'bachiyon': 'kids',
+  'bachy': 'kids',
+  'bachi': 'daughter',
+  'bachiyan': 'daughter',
+  'bachiyon': 'daughter',
   'bachu': 'kids', 'bacho': 'kids', 'bachey': 'kids', 'bachoon': 'kids',
   'bachchon': 'kids', 'bachche': 'kids', 'munna': 'kids', 'munni': 'kids',
   'chotay': 'kids', 'chote': 'kids', 'chhote': 'kids',
@@ -570,6 +595,8 @@ const _urdu = <String, String>{
   'kitna': '', 'kitne': '', 'please': '', 'plz': '', 'pls': '', 'g': '',
   'ji': '', 'jee': '', 'zara': '', 'idhar': '', 'yahan': '', 'tak': '',
   'andar': '', 'se': '', 'kam': 'kam', 'zyada': 'zyada',
+  'saal': '', 'sal': '', 'mahine': '', 'mahiny': '', 'month': '', 'months': '',
+  'umar': '', 'umr': '',
 };
 
 /// A word by its consonants: "bachu", "bacho", "bachon" → "bch"/"bchn".
@@ -693,9 +720,18 @@ Understood understand(String text, List<Brand> brands) {
     for (final b in found) b.id,
   };
 
-  // ---- gender
+  // ---- gender: women, men, or boys / girls / kids
   final kidsAge = words.any(_ageWords.contains);
-  if (words.any(_kids.contains) || (kidsAge && set.contains('girls'))) {
+  final kidish = words.any(_kids.contains);
+  final girlish =
+      words.any(_girlWords.contains) ||
+      ((set.contains('girl') || set.contains('girls')) && (kidsAge || kidish));
+  final boyish = words.any(_boyWords.contains);
+  if (girlish && !boyish) {
+    f.gender = 'Girls';
+  } else if (boyish && !girlish) {
+    f.gender = 'Boys';
+  } else if (kidish || (kidsAge && set.contains('girls'))) {
     f.gender = 'Kids';
   } else if (words.any(_men.contains)) {
     f.gender = 'Men';
@@ -704,7 +740,28 @@ Understood understand(String text, List<Brand> brands) {
       set.contains('girl')) {
     f.gender = 'Women';
   }
-  if (f.gender != 'All') labels.add(f.gender);
+
+  // ---- kids' age: "5 saal", "3 year old", "2-3 years", "6 months"
+  final age = RegExp(
+    r'\b(\d{1,2})\s*(?:-|to)?\s*(\d{1,2})?\s*(years?|yrs?|yr|saal|sal|months?|mahine|mahiny)\b',
+  ).firstMatch(s);
+  if (age != null) {
+    final a = int.parse(age[1]!), b = int.tryParse(age[2] ?? '') ?? a;
+    final months = age[3]!.startsWith('m');
+    final lo = months ? a : a * 12, hi = months ? b : b * 12 + 11;
+    for (var i = 0; i < ageBands.length; i++) {
+      if (lo < ageBands[i].$3 && hi >= ageBands[i].$2) f.ages.add(i);
+    }
+    if (f.ages.isNotEmpty) {
+      if (f.gender == 'All' || f.gender == 'Women' || f.gender == 'Men') {
+        f.gender = 'Kids';
+      }
+      labels.add(
+        'Age ${months ? '$a${b != a ? '–$b' : ''} months' : '$a${b != a ? '–$b' : ''} years'}',
+      );
+    }
+  }
+  if (f.gender != 'All') labels.insert(0, f.gender);
 
   // ---- stitched / unstitched
   if (words.any(_unstitched.contains)) {

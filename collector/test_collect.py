@@ -122,3 +122,14 @@ class BeautyWords(unittest.TestCase):
         from collect import classify
         for t in ["Be The One Body Mist- Women", "OUD MASHRIQ Perfume"]:
             self.assertEqual(classify({"title": t, "product_type": "", "tags": []})[1], "Fragrance & Beauty", t)
+
+
+class KidOf(unittest.TestCase):
+    def test_boys_girls_or_both(self):
+        from collect import kid_of
+        self.assertEqual(kid_of({"title": "Girls Frock Cherry", "tags": []}), "G")
+        self.assertEqual(kid_of({"title": "Infant Boys Romper", "tags": []}), "B")
+        self.assertEqual(kid_of({"title": "Printed Tee", "product_type": "Boys Apparel", "tags": []}), "B")
+        self.assertEqual(kid_of({"title": "Printed Tee", "tags": ["kids", "girls"]}), "G")
+        self.assertIsNone(kid_of({"title": "Unisex Hoodie", "tags": ["boys", "girls"]}))
+        self.assertIsNone(kid_of({"title": "Thermal Set", "tags": []}))

@@ -470,7 +470,8 @@ class _OnboardingState extends State<Onboarding> {
     const options = [
       ('Women', 'Women', Icons.woman_rounded),
       ('Men', 'Men', Icons.man_rounded),
-      ('Kids', 'Kids', Icons.child_care_rounded),
+      ('Boys', 'Boys', Icons.boy_rounded),
+      ('Girls', 'Girls', Icons.girl_rounded),
       ('All', 'Everyone', Icons.groups_rounded),
     ];
     return ListView(

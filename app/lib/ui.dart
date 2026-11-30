@@ -295,7 +295,7 @@ class GenderSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final g in const ['All', 'Women', 'Men', 'Kids'])
+          for (final g in whoOptions)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -904,7 +904,7 @@ class _ProductSheetState extends State<ProductSheet> {
       if (d.fabric != null) d.fabric!,
       if (d.pieces != null) '${d.pieces} Piece',
       if (d.kind != null && d.kind != 'Other') d.kind!,
-      d.gender,
+      d.forLabel,
     ];
     // phones: the page is full screen, so keep buttons below the status bar
     final topInset = widget.wide ? 0.0 : MediaQuery.paddingOf(context).top;
@@ -1958,6 +1958,27 @@ class _FilterSheetState extends State<FilterSheet> {
                     ],
                   ),
                 ),
+                // kids' ages (not shown when shopping for women or men)
+                if (f.gender != 'Women' && f.gender != 'Men')
+                  section(
+                    'Age (kids)',
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < ageBands.length; i++)
+                          PillChip(
+                            ageBands[i].$1,
+                            on: f.ages.contains(i),
+                            onTap: () => setState(
+                              () => f.ages.contains(i)
+                                  ? f.ages.remove(i)
+                                  : f.ages.add(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 section(
                   'Show only',
                   Wrap(

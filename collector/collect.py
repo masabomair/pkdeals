@@ -211,6 +211,22 @@ def fetch_json(url):
         return json.load(r)
 
 
+GIRL = re.compile(r"\b(girls?|baby ?girls?|daughters?|frocks?)\b", re.I)
+BOY = re.compile(r"\b(boys?|baby ?boys?|sons?)\b", re.I)
+
+
+def kid_of(p):
+    """For kids' items: "B" (boys), "G" (girls) or None (both / can't tell),
+    from the title first, then the product type, then the tags."""
+    for text in (p.get("title") or "", p.get("product_type") or "", " ".join(p.get("tags") or [])):
+        g, b = GIRL.search(text), BOY.search(text)
+        if g and not b:
+            return "G"
+        if b and not g:
+            return "B"
+    return None
+
+
 def classify(p, default_gender="Women"):
     """Return (gender, category) from title, product_type and tags."""
     title = p.get("title") or ""
@@ -343,6 +359,7 @@ def to_deal(brand, p):
         "pieces": pieces,
         "kind": kind,
         "fabric": fabric(p, brand["name"]) if category in ("Ready to Wear", "Unstitched") else None,
+        "kid": kid_of(p) if gender == "Kids" else None,
     }
 
 
@@ -467,7 +484,7 @@ def price_check(points, price, was, now_stamp):
 
 ALL_COLS = ["id", "brand", "title", "path", "image", "price", "was", "off", "gender",
             "category", "kind", "pieces", "fabric", "colors", "sizes", "first_seen",
-            "size_total", "seen_min", "check"]
+            "size_total", "seen_min", "check", "kid"]
 
 
 def write_all(deals, brands, now):
@@ -482,7 +499,7 @@ def write_all(deals, brands, now):
         rows.append([d["id"].split("-", 1)[-1], d["brand"], d["title"], path, d.get("image"),
                      d["price"], d["was"], d["off"], d["gender"][0], d["category"], d.get("kind"),
                      d.get("pieces"), d.get("fabric"), d.get("colors") or [], d.get("sizes") or [],
-                     d.get("first_seen"), d.get("size_total") or 0, d.get("seen_min"), d.get("check")])
+                     d.get("first_seen"), d.get("size_total") or 0, d.get("seen_min"), d.get("check"), d.get("kid")])
     (OUT / "all.json").write_text(json.dumps({"generated": now, "cols": ALL_COLS, "rows": rows},
                                              ensure_ascii=False, separators=(",", ":")))
 

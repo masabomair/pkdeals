@@ -169,7 +169,8 @@ class _DealsScreenState extends State<DealsScreen> {
       ..newOnly = res.newOnly
       ..lastChance = res.lastChance
       ..priceMin = res.priceMin
-      ..priceMax = res.priceMax;
+      ..priceMax = res.priceMax
+      ..ages = res.ages;
     Track.event('filters', {'count': f.count});
     _changed();
   }
@@ -184,12 +185,7 @@ class _DealsScreenState extends State<DealsScreen> {
     // went on sale in the last 3 hours, newest first (Home only)
     final dropped = browsing
         ? (s.deals
-              .where(
-                (d) =>
-                    d.justDropped &&
-                    d.isClothing &&
-                    (f.gender == 'All' || d.gender == f.gender),
-              )
+              .where((d) => d.justDropped && d.isClothing && isFor(d, f.gender))
               .toList()
             ..sort((a, b) => (b.seenMin ?? 0).compareTo(a.seenMin ?? 0)))
         : const <Deal>[];
@@ -395,7 +391,7 @@ class _DealsScreenState extends State<DealsScreen> {
   /// One chip that shows who you're shopping for; tap it to switch.
   Widget _genderChip(RC r) {
     final picked = f.gender != 'All';
-    final label = picked ? f.gender : 'Everyone';
+    final label = whoLabel(f.gender);
     return PopupMenuButton<String>(
       tooltip: 'Shopping for',
       color: r.card,
@@ -405,11 +401,12 @@ class _DealsScreenState extends State<DealsScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (g) {
         f.gender = g;
+        if (g == 'Women' || g == 'Men') f.ages = {}; // kids' ages only
         if (_home) Prefs.setGender(g);
         _changed();
       },
       itemBuilder: (_) => [
-        for (final g in const ['All', 'Women', 'Men', 'Kids'])
+        for (final g in whoOptions)
           PopupMenuItem(
             value: g,
             child: Row(
@@ -1411,6 +1408,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'All': 'Everyone',
       'Women': 'Women',
       'Men': 'Men',
+      'Boys': 'Boys',
+      'Girls': 'Girls',
       'Kids': 'Kids',
     };
     final favCount = Prefs.favBrands.length;

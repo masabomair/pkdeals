@@ -81,7 +81,10 @@ void main() {
   });
 
   test('little girls means kids, girls alone means women', () {
-    expect(understand('frock for little girls', brands).filters.gender, 'Kids');
+    expect(
+      understand('frock for little girls', brands).filters.gender,
+      'Girls',
+    );
     expect(understand('girls kurti', brands).filters.gender, 'Women');
   });
 
@@ -141,5 +144,18 @@ void main() {
   test('gibberish is not understood as anything', () {
     final u = understand('xyzzy qwrt', brands);
     expect(u.labels, isEmpty);
+  });
+
+  test('boys, girls and ages', () {
+    expect(understand('beti ke liye frock', brands).filters.gender, 'Girls');
+    expect(understand('kurta for my son', brands).filters.gender, 'Boys');
+    expect(understand('bachon ke kapre', brands).filters.gender, 'Kids');
+    final u = understand('beta 5 saal ke liye jacket', brands);
+    expect(u.filters.gender, 'Boys');
+    expect(u.filters.ages, {2}); // 4–6 years
+    final v = understand('dress for 2-3 years old', brands);
+    expect(v.filters.gender, 'Kids');
+    expect(v.filters.ages, {1}); // 1–3 years
+    expect(understand('6 months baby', brands).filters.ages, {0});
   });
 }

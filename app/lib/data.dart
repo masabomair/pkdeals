@@ -52,6 +52,73 @@ class Brand {
 
 const _genders = {'W': 'Women', 'M': 'Men', 'K': 'Kids'};
 
+/// Who people shop for: Everyone, Women, Men, Boys, Girls. ("Kids", saved
+/// by older versions, still means boys and girls together.)
+const whoOptions = ['All', 'Women', 'Men', 'Boys', 'Girls'];
+String whoLabel(String g) => g == 'All' ? 'Everyone' : g;
+
+/// Is this deal for that person? Kids' items that aren't clearly for boys or
+/// for girls count for both.
+bool isFor(Deal d, String who) => switch (who) {
+  'All' => true,
+  'Boys' => d.gender == 'Kids' && d.kid != 'Girls',
+  'Girls' => d.gender == 'Kids' && d.kid != 'Boys',
+  _ => d.gender == who,
+};
+
+/// Age groups for kids' clothes, in months: [from, to).
+const ageBands = <(String, int, int)>[
+  ('0–12 months', 0, 12),
+  ('1–3 years', 12, 48),
+  ('4–6 years', 48, 84),
+  ('7–9 years', 84, 120),
+  ('10–12 years', 120, 156),
+  ('13+ years', 156, 240),
+];
+
+final _ageRange = RegExp(r'(\d{1,2})[-/](\d{1,2})-?(y|m)');
+final _ageOne = RegExp(r'(\d{1,2})-?(y|m)');
+final _agePlus = RegExp(r'^(\d{1,2})\+$');
+
+/// The ages a size label covers, in months, or null: "2-3Y", "6-9 M",
+/// "04-05Y", "18/24-M", "4 Y", "3+".
+(int, int)? ageOfSize(String size) {
+  final s = size
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), '')
+      .replaceAll(RegExp(r'(years?|yrs?)'), 'y')
+      .replaceAll(RegExp(r'(months?|mths?)'), 'm');
+  final r = _ageRange.firstMatch(s);
+  if (r != null) {
+    final a = int.parse(r[1]!), b = int.parse(r[2]!);
+    return r[3] == 'y' ? (a * 12, b * 12 + 11) : (a, b);
+  }
+  final one = _ageOne.firstMatch(s);
+  if (one != null) {
+    final a = int.parse(one[1]!);
+    return one[2] == 'y' ? (a * 12, a * 12 + 11) : (a, a);
+  }
+  final plus = _agePlus.firstMatch(s);
+  if (plus != null) {
+    final a = int.parse(plus[1]!);
+    return (a * 12, a * 12 + 23);
+  }
+  return null;
+}
+
+/// Which [ageBands] a kids' item fits, from its sizes in stock.
+Set<int> ageBandsOf(List<String> sizes) {
+  final out = <int>{};
+  for (final s in sizes) {
+    final a = ageOfSize(s);
+    if (a == null) continue;
+    for (var i = 0; i < ageBands.length; i++) {
+      if (a.$1 < ageBands[i].$3 && a.$2 >= ageBands[i].$2) out.add(i);
+    }
+  }
+  return out;
+}
+
 class Deal {
   final String id, brand, title, url, gender, category;
   final String? image, kind, fabric;
@@ -69,6 +136,15 @@ class Deal {
   /// discount, 'd' dropped further, 'l' lowest seen) and a price in rupees.
   final String? checkKind;
   final int? checkPrice;
+
+  /// For kids' items: 'Boys', 'Girls', or null (both / not said).
+  final String? kid;
+
+  /// Age groups this kids' item comes in (indexes into [ageBands]).
+  late final Set<int> ages = gender == 'Kids' ? ageBandsOf(sizes) : const {};
+
+  /// "Women", "Men", "Boys", "Girls" or "Kids".
+  String get forLabel => kid ?? gender;
 
   Deal({
     required this.id,
@@ -91,6 +167,7 @@ class Deal {
     this.seenMin,
     this.checkKind,
     this.checkPrice,
+    this.kid,
   });
 
   /// Few sizes left of several: "Last size" / "2 sizes left".
@@ -137,6 +214,7 @@ class Deal {
     'size_total': sizeTotal,
     'seen_min': seenMin,
     if (checkKind != null) 'check': [checkKind, checkPrice],
+    'kid': kid,
   };
 
   factory Deal.fromJson(Map<String, dynamic> j) => Deal(
@@ -160,6 +238,7 @@ class Deal {
     seenMin: j['seen_min'],
     checkKind: (j['check'] as List?)?.first as String?,
     checkPrice: (j['check'] as List?)?.last as int?,
+    kid: j['kid'] as String?,
   );
 }
 
@@ -186,7 +265,8 @@ List<Deal> _parseAll(Map<String, Object> args) {
       iSeen = c('first_seen'),
       iSzT = c('size_total'),
       iMin = c('seen_min'),
-      iChk = c('check');
+      iChk = c('check'),
+      iKid = c('kid');
   final out = <Deal>[];
   for (final r in (j['rows'] as List)) {
     final row = r as List;
@@ -216,6 +296,7 @@ List<Deal> _parseAll(Map<String, Object> args) {
         seenMin: iMin >= 0 ? row[iMin] as int? : null,
         checkKind: iChk >= 0 ? (row[iChk] as List?)?.first as String? : null,
         checkPrice: iChk >= 0 ? (row[iChk] as List?)?.last as int? : null,
+        kid: iKid >= 0 ? const {'B': 'Boys', 'G': 'Girls'}[row[iKid]] : null,
       ),
     );
   }
@@ -508,6 +589,9 @@ class Filters {
 
   /// Exact price limits in rupees (from the assistant: "under 3,000").
   int? priceMin, priceMax;
+
+  /// Kids' age groups (indexes into [ageBands]).
+  Set<int> ages = {};
   SortBy sort = SortBy.off;
 
   Filters copy() => Filters()
@@ -527,6 +611,7 @@ class Filters {
     ..lastChance = lastChance
     ..priceMin = priceMin
     ..priceMax = priceMax
+    ..ages = {...ages}
     ..sort = sort;
 
   /// Number of sheet filters in use (not gender, search or sort).
@@ -541,7 +626,8 @@ class Filters {
       (minOff > 0 ? 1 : 0) +
       (newOnly ? 1 : 0) +
       (lastChance ? 1 : 0) +
-      (priceMin != null || priceMax != null ? 1 : 0);
+      (priceMin != null || priceMax != null ? 1 : 0) +
+      (ages.isNotEmpty ? 1 : 0);
 
   void clearSheet() {
     types = {};
@@ -556,11 +642,13 @@ class Filters {
     newOnly = false;
     lastChance = false;
     priceMin = priceMax = null;
+    ages = {};
   }
 
   bool matches(Deal d, {bool ignorePrice = false}) {
     if (brand != null && d.brand != brand) return false;
-    if (gender != 'All' && d.gender != gender) return false;
+    if (!isFor(d, gender)) return false;
+    if (ages.isNotEmpty && !d.ages.any(ages.contains)) return false;
     if (types.isEmpty ? !d.isClothing : !types.contains(d.category))
       return false;
     if (kinds.isNotEmpty && !kinds.contains(d.kind)) return false;

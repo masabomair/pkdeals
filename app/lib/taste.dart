@@ -189,10 +189,7 @@ class Taste {
   static final _rnd = Random();
 
   static bool _good(Deal d, String gender) =>
-      d.isClothing &&
-      d.image != null &&
-      d.off >= 20 &&
-      (gender == 'All' || d.gender == gender);
+      d.isClothing && d.image != null && d.off >= 20 && isFor(d, gender);
 
   /// First deck: 10 deals that are as different from each other as possible
   /// (type, kind, fabric, price band, brand), so a few swipes teach a lot.
@@ -203,7 +200,7 @@ class Taste {
     final out = <Deal>[];
     final usedBrands = <String>{}, usedKeys = <String>{};
     final genders = gender == 'All'
-        ? ['Women', 'Women', 'Men', 'Women', 'Kids', 'Men']
+        ? ['Women', 'Women', 'Men', 'Women', 'Girls', 'Men', 'Boys']
         : [gender];
     // pass 0: new brand, new style mix and the gender's turn;
     // pass 1: at least a new brand; pass 2: anything left
@@ -213,7 +210,7 @@ class Taste {
         final key = '${d.category}|${d.kind}|${d.fabric}|${_band(d.price)}';
         final wantGender = genders[out.length % genders.length];
         if (pass < 2 && usedBrands.contains(d.brand)) continue;
-        if (pass == 0 && (usedKeys.contains(key) || d.gender != wantGender)) {
+        if (pass == 0 && (usedKeys.contains(key) || !isFor(d, wantGender))) {
           continue;
         }
         if (out.contains(d)) continue;

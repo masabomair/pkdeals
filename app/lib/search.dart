@@ -66,8 +66,8 @@ const _stop = {
 };
 
 List<_Cat> _categories() => [
-  for (final g in const ['Women', 'Men', 'Kids'])
-    _Cat(g, 'Shopping for', (d) => d.gender == g, (f) => f.gender = g),
+  for (final g in const ['Women', 'Men', 'Boys', 'Girls'])
+    _Cat(g, 'Shopping for', (d) => isFor(d, g), (f) => f.gender = g),
   _Cat(
     'Pret / Ready to Wear',
     'Type',
