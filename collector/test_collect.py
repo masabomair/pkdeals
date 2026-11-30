@@ -181,3 +181,42 @@ class KidPages(unittest.TestCase):
         self.assertEqual(KID_FIELD.search('<span>Gender:</span> <b>Girls</b>').group(1), "Girls")
         self.assertEqual(KID_FIELD.search('Gender Boys').group(1), "Boys")
         self.assertIsNone(KID_FIELD.search('Fabric: Lawn'))
+
+
+class TypesAndGenders(unittest.TestCase):
+    def kind(self, title, ptype="", tags=(), category="Ready to Wear"):
+        from collect import pieces_and_kind
+        return pieces_and_kind({"title": title, "product_type": ptype, "tags": list(tags)}, category)[1]
+
+    def test_new_words(self):
+        self.assertEqual(self.kind("Men Regular Fit Denim"), "Bottoms")
+        self.assertEqual(self.kind("Girls Cotton Jumpsuit"), "Suits & Sets")
+        self.assertEqual(self.kind("Baby Fleece Romper"), "Suits & Sets")
+        self.assertEqual(self.kind("Girls High Waist Short"), "Bottoms")
+        self.assertEqual(self.kind("Kids Sando Plain"), "Shirts & Tops")
+        self.assertEqual(self.kind("Embroidered Velvet Formal VF-2017"), "Suits & Sets")
+        self.assertEqual(self.kind("PLC-05", tags=["Kurta", "Sale"]), "Shirts & Tops")
+        self.assertEqual(self.kind("Denim Jacket"), "Outerwear")
+        self.assertEqual(self.kind("Denim Shirt"), "Shirts & Tops")
+
+    def test_not_clothing(self):
+        from collect import classify
+        for t in ["Cloud Lux Slides - FAMSD6-038", "Pocket Square PS - 309", "Under Eye Gel"]:
+            self.assertNotIn(classify({"title": t, "product_type": "", "tags": []})[1],
+                             ("Ready to Wear", "Unstitched"), t)
+
+    def test_clothes_decide_grown_up_gender(self):
+        from collect import classify
+        self.assertEqual(classify({"title": "Navy Blue Embroidered Kurti", "tags": []}, "Men")[0], "Women")
+        self.assertEqual(classify({"title": "Printed Dupatta", "tags": []}, "Men")[0], "Women")
+        self.assertEqual(classify({"title": "Basic Ban Polo", "tags": []}, "Women")[0], "Men")
+        self.assertEqual(classify({"title": "Lawn Shirt", "tags": ["Women", "Sale"]}, "Men")[0], "Women")
+        self.assertEqual(classify({"title": "Girls Kurti", "tags": []}, "Men")[0], "Kids")
+
+
+class NoFalseRemovals(unittest.TestCase):
+    def test_kept_as_clothing(self):
+        from collect import classify
+        for t in ["Tie Dye Cotton Shirt", "Tie-Dye Tee", "Cream Lawn Kurta", "Boot Cut Jeans", "Bootcut Trousers"]:
+            self.assertIn(classify({"title": t, "product_type": "", "tags": []})[1],
+                          ("Ready to Wear", "Unstitched"), t)

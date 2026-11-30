@@ -42,11 +42,14 @@ KIDS = re.compile(r"\b(kids?|boys?|girls?|junior|infants?|baby(?!\s*(?:pink|blue
 MEN = re.compile(r"\b(men|mens|men's|male|gents|man)\b", re.I)
 WOMEN = re.compile(r"\b(women|womens|women's|ladies|female|woman)\b", re.I)
 NON_CLOTHING = [
-    ("Footwear", re.compile(r"shoe|footwear|sandal|slipper|sneaker|heels|loafer|chappal|khussa", re.I)),
-    ("Bags & Accessories", re.compile(r"\bbags?\b|accessor|jewel|wallet|belt|cap\b|scarf|scarv|head ?wear|sock|watch|sunglass|stitching", re.I)),
-    ("Fragrance & Beauty", re.compile(r"fragrance|perfume|scent|beauty|cosmetic|makeup|salt\b|body mist|nail|lipstick|lotion|deodorant", re.I)),
+    ("Footwear", re.compile(r"shoe|footwear|sandal|slipper|sneaker|heels|loafer|chappal|khussa|\bslides?\b|clogs?\b|flip ?flops?|crocs\b|\bboots?\b(?![\s-]*cut)|peshawari", re.I)),
+    ("Bags & Accessories", re.compile(r"\bbags?\b|accessor|jewel|wallet|belt|cap\b|scarf|scarv|head ?wear|sock|watch|sunglass|stitching|pocket ?squares?|cuff ?links?|neck ?ties?|bow ?ties?|\bties?\b(?![\s-]*(?:dye|&\s*dye|and\s*dye))|hair ?(?:band|clip|pin)|bracelet|earrings?|necklace|keychain|mask\b", re.I)),
+    ("Fragrance & Beauty", re.compile(r"fragrance|perfume|scent|beauty|cosmetic|makeup|salt\b|body mist|nail|lipstick|lotion|deodorant|\bgel\b|serum|(?:face|hand|night|day|eye|skin)\s*cream|face ?wash|shampoo|\bsoap\b|\battar\b|cologne|body spray", re.I)),
     ("Home", re.compile(r"\bhome\b|bed ?sheet|bedding|duvet|cushion|towel|curtain|quilt", re.I)),
 ]
+# clothes that, for grown-ups, are women's or men's things
+WOMEN_ITEM = re.compile(r"\b(dupattas?|kurtis?|frocks?|lehn?gas?|lehengas?|sarees?|saris?|abayas?|gowns?|skirts?|peplum|maxi|ladies)\b", re.I)
+MEN_ITEM = re.compile(r"\b(polos?|kurta ?(?:shalwar|pajama|pyjama)|sherwanis?|waist ?coats?|boxers?)\b", re.I)
 KID_TAGS = {"kids", "kid", "boys", "girls", "boy", "girl", "junior", "juniors", "baby", "infant", "infants"}
 UNSTITCHED = re.compile(r"un[\s-]?stitch|\bfabrics?\b|\brts\b|ready[\s-]?to[\s-]?stitch", re.I)
 STITCHED = re.compile(r"(?<!un)(?<!un-)(?<!un )stitched|\bpret\b|\brtw\b|ready[\s-]?to[\s-]?wear|\bready[\s-]?made", re.I)
@@ -85,9 +88,9 @@ CODE_PIECES = re.compile(r"[A-Z]\d{2,}P([1-4])T?\b")   # article codes like SS26
 JUNK = re.compile(r"free delivery|gift ?card|threshold|shipping|insurance", re.I)
 KINDS = [
     ("Outerwear", re.compile(r"jacket|shacket|coat\b|\bcape\b|sweater|sweatshirt|hoodie|cardigan|blazer|shrug|puffer|gilet|jumper|pullover|waistcoat|poncho|sherwani", re.I)),
-    ("Bottoms", re.compile(r"trouser|\bpants?\b|jeans|shalwar|salwar|culotte|palazzo|skirt|tights|shorts|jogger|cargo|chino|legging|sharara|gharara|pajama|pyjama|bottoms?\b|capri|dhoti", re.I)),
+    ("Bottoms", re.compile(r"trouser|\bpants?\b|jeans|shalwar|salwar|culotte|palazzo|skirt|tights|shorts?\b|jogger|cargo|chino|legging|sharara|gharara|pajama|pyjama|bottoms?\b|capri|dhoti|jegging|track ?pants?", re.I)),
     ("Dupattas & Shawls", re.compile(r"dupatta|shawl|stole\b", re.I)),
-    ("Shirts & Tops", re.compile(r"shirt|kurta|kurti|kameez|\btops?\b|\btee|polo|tunic|blouse|frock|kaftan|peplum|henley|vest\b|camisole|tank\b|angrakha|dress|jalabiya|jubba|abaya|gown|maxi", re.I)),
+    ("Shirts & Tops", re.compile(r"shirt|kurta|kurti|kameez|\btops?\b|\btee|polo|tunic|blouse|frock|kaftan|peplum|henley|vest\b|camisole|tank\b|angrakha|dress|jalabiya|jubba|abaya|gown|maxi|sando|mock ?neck|high ?neck|turtle ?neck|crop\b|bodysuit|thermal", re.I)),
 ]
 FABRICS = [
     ("Lawn", r"lawn"),
@@ -123,7 +126,9 @@ FABRICS = [
     ("Interlock", r"interlock"),
 ]
 FABRICS = [(n, re.compile(rx, re.I)) for n, rx in FABRICS]
-SUIT = re.compile(r"\bsuits?\b|co-?ord|\bsets?\b|ensemble", re.I)
+SUIT = re.compile(r"\bsuits?\b|co-?ord|\bsets?\b|ensemble|jump ?suit|romper|onesie|body ?suit|play ?suit|dungaree|overalls?|sleep ?suit|night ?suit|track ?suit|lehn?ga|lehenga|jhabla", re.I)
+# a name with only a fabric and "formal"/"bridal" (EMBROIDERED CHIFFON SF-417) is a suit
+FORMAL = re.compile(r"\b(formal|formals|bridal|festive|luxury|wedding|party ?wear)\b", re.I)
 
 
 def base_colour(name):
@@ -202,6 +207,17 @@ def pieces_and_kind(p, category):
     for kind, rx in KINDS:
         if rx.search(text):
             return n, kind
+    # names that say nothing ("PLC-05"): the shop's tags often do
+    tags = " ".join(p.get("tags") or [])
+    if SUIT.search(tags):
+        return n, "Suits & Sets"
+    for kind, rx in KINDS:
+        if rx.search(tags):
+            return n, kind
+    if re.search(r"\bdenim\b", text, re.I):
+        return n, "Bottoms"           # "Men Regular Fit Denim" = jeans
+    if FORMAL.search(f"{text} {tags}"):
+        return n, "Suits & Sets"      # "Embroidered Velvet Formal"
     return n, "Other"
 
 
@@ -288,6 +304,12 @@ def classify(p, default_gender="Women"):
         gender = "Kids"
     elif MEN.search(tags) and not WOMEN.search(tags):
         gender = "Men"
+    elif WOMEN.search(tags) and not MEN.search(tags):
+        gender = "Women"
+    elif WOMEN_ITEM.search(main) and not MEN_ITEM.search(main):
+        gender = "Women"          # a kurti or dupatta at a menswear brand (Diners)
+    elif MEN_ITEM.search(main) and not WOMEN_ITEM.search(main):
+        gender = "Men"            # a polo or waistcoat at a womenswear brand
     else:
         gender = default_gender   # most brands are womenswear; menswear brands set "gender"
 
