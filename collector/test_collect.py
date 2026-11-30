@@ -220,3 +220,11 @@ class NoFalseRemovals(unittest.TestCase):
         for t in ["Tie Dye Cotton Shirt", "Tie-Dye Tee", "Cream Lawn Kurta", "Boot Cut Jeans", "Bootcut Trousers"]:
             self.assertIn(classify({"title": t, "product_type": "", "tags": []})[1],
                           ("Ready to Wear", "Unstitched"), t)
+
+
+class AppointmentOnly(unittest.TestCase):
+    def test_bridal_couture_is_skipped(self):
+        p = {**product(("S", 385000, 850000)), "title": "Amaryllis", "product_type": "Bridals"}
+        self.assertIsNone(to_deal(BRAND, p))
+        q = {**product(("S", 9000, 15000)), "title": "Festive Formal", "product_type": "Formals"}
+        self.assertIsNotNone(to_deal(BRAND, q))

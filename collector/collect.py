@@ -86,6 +86,9 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4}
 PIECES = re.compile(r"\b(\d|one|two|three|four)\s*-?\s*(?:pc|pcs|piece|pieces)\b", re.I)
 CODE_PIECES = re.compile(r"[A-Z]\d{2,}P([1-4])T?\b")   # article codes like SS26FOR430P3
 JUNK = re.compile(r"free delivery|gift ?card|threshold|shipping|insurance", re.I)
+# bridal couture is sold by appointment: the shop's page shows no price even
+# when its data has one (Sadaf Fawad Khan "Amaryllis", type "Bridals")
+APPOINTMENT_ONLY = re.compile(r"^\s*(bridals?|bridal couture|couture)\s*$", re.I)
 KINDS = [
     ("Outerwear", re.compile(r"jacket|shacket|coat\b|\bcape\b|sweater|sweatshirt|hoodie|cardigan|blazer|shrug|puffer|gilet|jumper|pullover|waistcoat|poncho|sherwani", re.I)),
     ("Bottoms", re.compile(r"trouser|\bpants?\b|jeans|shalwar|salwar|culotte|palazzo|skirt|tights|shorts?\b|jogger|cargo|chino|legging|sharara|gharara|pajama|pyjama|bottoms?\b|capri|dhoti|jegging|track ?pants?", re.I)),
@@ -361,6 +364,8 @@ def snapshot(p):
 
 def to_deal(brand, p):
     if JUNK.search(p.get("title") or ""):
+        return None
+    if APPOINTMENT_ONLY.search(p.get("product_type") or ""):
         return None
     # some shops sell much more than clothes (toys, crockery...): a brand can
     # list the product types to keep, exactly as the shop names them
