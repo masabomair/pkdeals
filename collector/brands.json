@@ -86,7 +86,7 @@
   {"id": "sheep", "name": "Sheep", "domain": "sheepofficial.com"},
   {"id": "johra", "name": "Johra", "domain": "johra.pk"},
   {"id": "lsm", "name": "LSM Lakhany", "domain": "lakhanyonline.com"},
-  {"id": "babyplanet", "name": "Baby Planet", "domain": "babyplanet.pk", "gender": "Kids"},
+  {"id": "babyplanet", "name": "Baby Planet", "domain": "babyplanet.pk", "gender": "Kids", "keep_types": ["Pajama Sets", "Bodysuits", "Shirts & Tees", "Bottom Wear", "Sleepsuits", "Frocks", "Short Set", "Sweatshirts & Tracksuits", "Sandos", "Innerwear", "Ethnic Wear", "Mock Necks", "Kurta", "Hoodies", "Jackets", "Sweaters", "Hoodies & Sweaters", "Suit Set", "Jhabla"]},
   {"id": "sanaulla", "name": "Sanaulla", "domain": "www.sanaullastore.com"},
   {"id": "threadsmotifs", "name": "Threads and Motifs", "domain": "www.threadsandmotifs.com"},
   {"id": "change", "name": "Change", "domain": "www.changeclothings.com.pk"},
