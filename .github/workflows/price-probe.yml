@@ -1,0 +1,10 @@
+name: Hidden price check
+on:
+  push:
+    branches: [price-probe]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/hidden.py
