@@ -136,7 +136,7 @@
       return Object.entries(this.w).filter(([, v]) => v > 0.8).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) =>
         k.startsWith('b:') ? ((brands[bIndex(k.slice(2))] || [])[1] || k.slice(2)) : k.startsWith('p:') ? band[+k.slice(2)] : k.startsWith('n:') ? `${k.slice(2)} Piece` : k.slice(2));
     },
-    save() { store.set('sm-taste', this.raw); Acct.push(); },
+    save() { store.set('sm-taste', this.raw); Acct.push(false); },
   };
   Taste.load(store.get('sm-taste', null));
 
@@ -372,15 +372,16 @@
         paint(); refreshPersonal();
       } catch (e) { console.warn('sync failed', e); }
     },
-    push() {
+    push(now = true) {
       if (!this.user) return;
       clearTimeout(this._timer);
-      this._timer = setTimeout(async () => {
+      const send = async () => {
         try {
           const fb = await this.firebase();
           await fb.setDoc(fb.doc(fb.db, 'users', this.user.uid), { saved: saved.slice(0, 200), favBrands: favs, taste: Taste.raw, lastSeen: fb.serverTimestamp() }, { merge: true });
         } catch (e) { console.warn('push failed', e); }
-      }, 1500);
+      };
+      if (now) send(); else this._timer = setTimeout(send, 2500);
     },
     paintButton() {
       const l = $('.acct-label'); const b = $('.acct-btn');
@@ -496,7 +497,7 @@
     } catch (e) { err.textContent = authMsg(e); btn.disabled = false; }
   });
   // signed in before on this browser: reconnect quietly once the page is idle
-  if (store.get('sm-signed', 0)) (window.requestIdleCallback || setTimeout)(() => Acct.firebase().catch(() => {}), 1200);
+  if (store.get('sm-signed', 0)) setTimeout(() => Acct.firebase().catch(() => {}), 300);
 
   /* ------------------------------------------------------------ swipe deck: today's 10 picks */
   let deckPool = null;
@@ -846,7 +847,7 @@
     else render();
     openFromHash(); paint();
     for (let i = 1; i < SM.chunks; i++) {
-      await new Promise((res) => (window.requestIdleCallback || setTimeout)(res, { timeout: 400 }));
+      await new Promise((res) => (window.requestIdleCallback ? requestIdleCallback(() => res(), { timeout: 400 }) : setTimeout(res, 50)));
       await loadChunk(i);
       if (isDefault() && !SM.search) { compute(); paintCount(); renderFilters(); skeleton(); }
       else if (st.sort === 'off') { const had = shown; compute(); if (shown < PAGE * 2 && view.length > had) appendMore(); else skeleton(); paintCount(); renderFilters(); }
