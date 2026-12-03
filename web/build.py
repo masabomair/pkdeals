@@ -23,6 +23,18 @@ SITE_NAME = "Sale Mela"
 SITE = ""           # the site's address once it has a domain, e.g. https://salemela.pk (--site)
 APK_URL = "https://github.com/masabomair/pkdeals/releases/latest/download/SaleMela.apk"
 
+
+def firebase_config():
+    """The app's Firebase web settings (app/lib/firebase_config.dart); these are public by design."""
+    src = (HERE.parent / "app" / "lib" / "firebase_config.dart").read_text()
+    get = lambda n: (re.search(n + r"\s*=\s*'([^']*)'", src) or [None, ""])[1]
+    return {"apiKey": get("firebaseApiKey"), "authDomain": get("firebaseAuthDomain"), "projectId": get("firebaseProjectId"),
+            "storageBucket": get("firebaseStorageBucket"), "messagingSenderId": get("firebaseSenderId"),
+            "appId": get("firebaseWebAppId"), "measurementId": get("firebaseMeasurementId")}
+
+
+FIREBASE = None
+
 e = html.escape
 
 
@@ -96,7 +108,7 @@ def compact(d, bidx, hour):
     return [d["id"], bidx[d["brand"]], d["title"], d["path"], img, d["price"], d["was"], d["off"],
             d["gender"], 1 if d["category"] == "Unstitched" else 0, d.get("kind") or "", d.get("fabric") or "",
             d.get("colors") or [], d.get("sizes") or [], flags, d.get("seen_min") or 0, chk or "",
-            d.get("kid") or ""]
+            d.get("kid") or "", d.get("pieces") or 0]
 
 
 # ------------------------------------------------------------------ html
@@ -104,6 +116,46 @@ def compact(d, bidx, hour):
 def img_src(url, w):
     url = re.sub(r"[?&]width=\d+", "", url)
     return f"{url}{'&' if '?' in url else '?'}width={w}"
+
+
+def dart_tables(src):
+    """const NAME = ...{ ... }; blocks of the app's assistant as Python sets/dicts."""
+    src = re.sub(r"(?m)^\s*//.*$", "", src)
+    out = {}
+    for m in re.finditer(r"const (_\w+) = (?:<[^{;]*>)?\{", src):
+        i, depth, q = m.end(), 1, None
+        while depth:
+            ch = src[i]
+            if q:
+                if ch == "\\":
+                    i += 1
+                elif ch == q:
+                    q = None
+            elif ch in "'\"":
+                q = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            i += 1
+        body = src[m.end():i - 1]
+        s = r"'((?:[^'\\]|\\.)*)'"
+        rec = re.findall(s + r"\s*:\s*\(\s*" + s + r"\s*,\s*(_\w+)\s*\)", body)
+        pairs = re.findall(s + r"\s*:\s*" + s, body)
+        if rec:
+            out[m.group(1)] = {k: [label, ref] for k, label, ref in rec}
+        elif pairs:
+            out[m.group(1)] = {k.replace("\\'", "'"): v.replace("\\'", "'") for k, v in pairs}
+        else:
+            out[m.group(1)] = [x.replace("\\'", "'") for x in re.findall(s, body)]
+    return out
+
+
+def assistant_tables():
+    t = dart_tables((HERE.parent / "app" / "lib" / "assistant.dart").read_text())
+    occ = {k: [label, t[ref]] for k, (label, ref) in t.get("_occasions", {}).items()}
+    t["_occasions"] = occ
+    return {k.lstrip("_"): v for k, v in t.items()}
 
 
 def card(d, brands, hour, lazy=True):
@@ -136,7 +188,8 @@ def logo(b, base, size=44):
 
 
 def page(base, title, desc, body, *, canonical="", og_image="", config=None, active=""):
-    cfg = json.dumps(config or {}, separators=(",", ":")).replace("</", "<\\/")
+    config = {"base": base, **(config or {}), "fb": FIREBASE}
+    cfg = json.dumps(config, separators=(",", ":")).replace("</", "<\\/")
     nav = "".join(
         f'<a href="{base}sale/{s}/"{" aria-current=page" if s == active else ""}>{e(COLLECTIONS[s][1])}</a>'
         for s in NAV)
@@ -177,6 +230,7 @@ def page(base, title, desc, body, *, canonical="", og_image="", config=None, act
     <nav class="actions">
       <a class="act hide-sm" href="{base}brands/">Brands</a>
       <button class="act saved-btn" type="button" aria-label="Saved items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.5 1.1 4.3 2.4.8-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.8 4.3 7.3C19.5 16.4 12 21 12 21Z"/></svg><span class="hide-sm">Saved</span><i class="sbadge" hidden></i></button>
+      <button class="act acct-btn" type="button" aria-label="Your account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg><span class="hide-sm acct-label">Sign in</span></button>
       <button class="act theme-btn" type="button" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg></button>
       <a class="cta hide-sm" href="{APK_URL}">Get the app</a>
     </nav>
@@ -198,6 +252,15 @@ def page(base, title, desc, body, *, canonical="", og_image="", config=None, act
 </footer>
 <div class="drawer" id="saved" hidden><div class="drawer-bg" data-close></div><aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="saved-h"><header><h2 id="saved-h">Saved</h2><button class="x" type="button" data-close aria-label="Close">×</button></header><div class="saved-list"></div></aside></div>
 <div class="qv" id="qv" hidden><div class="qv-bg" data-close></div><div class="qv-panel" role="dialog" aria-modal="true" aria-label="Product"></div></div>
+<div class="drawer" id="acct" hidden><div class="drawer-bg" data-close></div><aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="acct-h"><header><h2 id="acct-h">Your account</h2><button class="x" type="button" data-close aria-label="Close">×</button></header><div class="acct-body"></div></aside></div>
+<div class="dlg" id="dlg" hidden><div class="qv-bg" data-close></div><div class="dlg-panel" role="dialog" aria-modal="true"></div></div>
+<div class="deck" id="deck" hidden><div class="qv-bg" data-close></div><div class="deck-panel" role="dialog" aria-modal="true" aria-label="Your picks for today"></div></div>
+<button class="ask-fab" type="button" aria-label="Ask Sale Mela"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 4.9L18.7 8.7 13.8 10.5 12 15.4 10.2 10.5 5.3 8.7l4.9-1.8L12 2Zm7 11 .9 2.4 2.4.9-2.4.9L19 19.6l-.9-2.4-2.4-.9 2.4-.9L19 13ZM6 14l1.2 3.3L10.5 18.5 7.2 19.7 6 23l-1.2-3.3L1.5 18.5l3.3-1.2L6 14Z"/></svg><span>Ask</span></button>
+<div class="ask" id="ask" hidden><div class="ask-panel" role="dialog" aria-modal="true" aria-labelledby="ask-h">
+  <header><div class="ask-ic"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 4.9L18.7 8.7 13.8 10.5 12 15.4 10.2 10.5 5.3 8.7l4.9-1.8L12 2Z"/></svg></div><div><h2 id="ask-h">Ask Sale Mela</h2><small>Searches every sale for you</small></div><button class="x" type="button" data-close aria-label="Close">×</button></header>
+  <div class="ask-log" aria-live="polite"></div>
+  <form class="ask-form"><input type="text" autocomplete="off" placeholder="e.g. lawn suit under 3000" aria-label="Ask"><button class="btn pink" type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.6L15 12 3 13.9z"/></svg></button></form>
+</div></div>
 <div class="toast" role="status" aria-live="polite"></div>
 <script>window.SM={cfg};</script>
 <script src="{base}assets/site.js?v={VERSION}" defer></script>
@@ -215,6 +278,7 @@ def write(out, rel, text):
 
 
 def write_chunks(out, key, items):
+    write(out, f"d/{key}/meta.json", json.dumps({"total": len(items), "chunks": (len(items) + CHUNK - 1) // CHUNK}))
     for i in range(0, max(len(items), 1), CHUNK):
         write(out, f"d/{key}/{i // CHUNK}.json", json.dumps(items[i:i + CHUNK], separators=(",", ":"), ensure_ascii=False))
     return (len(items) + CHUNK - 1) // CHUNK
@@ -252,7 +316,7 @@ def listing(base, out, key, title, h1, sub, desc, items, brands, bidx, hour, *, 
       <p class="count"><b>{plain(len(items))}</b> deals</p>
       <div class="chips"></div>
       <label class="sort"><span>Sort</span><select aria-label="Sort by">
-        <option value="off">Biggest discount</option><option value="save">Most money saved</option>
+        <option value="foryou" hidden>For you</option><option value="off">Biggest discount</option><option value="save">Most money saved</option>
         <option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="new">Newest</option>
       </select></label>
     </div>
@@ -273,8 +337,9 @@ def build(data_dir, out, base):
     if out.exists():
         shutil.rmtree(out)
     (out / "assets").mkdir(parents=True)
-    for f in ("site.css", "site.js"):
-        shutil.copy(HERE / "assets" / f, out / "assets" / f)
+    for f in (HERE / "assets").iterdir():
+        if f.suffix in (".css", ".js"):
+            shutil.copy(f, out / "assets" / f.name)
     shutil.copy(HERE.parent / "app" / "assets" / "icon" / "icon.png", out / "assets" / "icon.png")
     if (data_dir / "logos").exists():
         shutil.copytree(data_dir / "logos", out / "logos")
@@ -289,9 +354,23 @@ def build(data_dir, out, base):
         if d["brand"] not in bidx:
             bidx[d["brand"]] = len(blist)
             blist.append({"id": d["brand"], "name": d["brand"].title(), "domain": ""})
+    # [id, name, domain, logo, items on sale, max %, set by hand, sale live (hand-set brands)]
     write(out, "d/brands.json", json.dumps(
-        [[b["id"], b["name"], b.get("domain", ""), 1 if b.get("logo") else 0] for b in blist],
+        [[b["id"], b["name"], b.get("domain", ""), 1 if b.get("logo") else 0, len(by_brand.get(b["id"], [])),
+          max((d["off"] for d in by_brand.get(b["id"], [])), default=b.get("max_off") or 0),
+          1 if b.get("type") == "manual" else 0, 1 if b.get("sale_live") else 0] for b in blist],
         separators=(",", ":"), ensure_ascii=False))
+    # the app's assistant word lists, read straight from its code so both understand the same words
+    write(out, "d/ask.json", json.dumps(assistant_tables(), separators=(",", ":"), ensure_ascii=False))
+    # a mixed sample for the swipe deck: good discounts, every kind of shopper
+    import random
+    rnd = random.Random(generated)
+    pool = [d for d in deals if d["off"] >= 20]
+    deck = []
+    for g in ("W", "M", "K"):
+        part = [d for d in pool if d["gender"] == g]
+        deck += rnd.sample(part, min(len(part), {"W": 900, "M": 450, "K": 450}[g]))
+    write(out, "d/deck.json", json.dumps([compact(d, bidx, hour) for d in deck], separators=(",", ":"), ensure_ascii=False))
 
     on_sale = [b for b in blist if by_brand.get(b["id"])]
     n_brands = len(on_sale)
@@ -320,8 +399,9 @@ def build(data_dir, out, base):
             top = max(d["off"] for d in items)
             since = ago(t_gen, b.get("sale_since"))
             head = f'<div class="blogo">{logo(b, base, 64)}</div>'
+            follow = f'<button class="btn follow" type="button" data-brand="{e(b["id"])}">Follow</button>'
             sub = (f'{plain(len(items))} items on sale, up to <b>{top}% off</b>'
-                   f'{" · " + e(since) if since else ""} {visit}')
+                   f'{" · " + e(since) if since else ""} {visit}{follow}')
             write(out, f"brand/{b['id']}/index.html", listing(
                 base, out, f"b-{b['id']}", f"{b['name']} sale: {plain(len(items))} items, up to {top}% off | {SITE_NAME}",
                 f"{b['name']} sale", sub,
@@ -336,11 +416,11 @@ def build(data_dir, out, base):
 <section class="head"><div class="wrap">
   <nav class="crumbs"><a href="{base}">Home</a> <span>/</span> <a href="{base}brands/">Brands</a> <span>/</span> {e(b['name'])}</nav>
   <div class="head-row"><div class="blogo">{logo(b, base, 64)}</div><div><h1>{e(b['name'])} sale</h1>
-  <p class="sub"><span class="pill {'on' if live else ''}">{status}</span> {visit}</p></div></div>
+  <p class="sub"><span class="pill {'on' if live else ''}">{status}</span> {visit}<button class="btn follow" type="button" data-brand="{e(b['id'])}">Follow</button></p></div></div>
 </div></section>
 <section class="wrap nosale">
   <h2>Know the moment {e(b['name'])}'s sale starts</h2>
-  <p>We check {e(b['name'])} every few hours. Get the Sale Mela app, follow {e(b['name'])}, and you'll get a notification as soon as the sale is on.</p>
+  <p>We check {e(b['name'])} every few hours. Follow {e(b['name'])} here, sign in with the same account in the Sale Mela app, and you'll get a notification as soon as the sale is on.</p>
   <a class="btn pink" href="{APK_URL}">Get the Android app</a> <a class="btn" href="{base}">See today's other sales</a>
 </section>"""
             write(out, f"brand/{b['id']}/index.html", page(
@@ -353,8 +433,9 @@ def build(data_dir, out, base):
         items = by_brand.get(b["id"], [])
         info = (f'{plain(len(items))} on sale · up to {max(d["off"] for d in items)}%' if items
                 else ("Sale live on their site" if b.get("sale_live") else "No sale right now"))
-        rows.append(f'<a class="brow{" off" if not items else ""}" href="{base}brand/{b["id"]}/" data-name="{e(b["name"].lower())}">'
-                    f'{logo(b, base)}<span><b>{e(b["name"])}</b><small>{info}</small></span></a>')
+        rows.append(f'<div class="brow{" off" if not items else ""}" data-name="{e(b["name"].lower())}"><a class="brow-a" href="{base}brand/{b["id"]}/">'
+                    f'{logo(b, base)}<span><b>{e(b["name"])}</b><small>{info}</small></span></a>'
+                    f'<button class="bell" type="button" data-brand="{e(b["id"])}" aria-label="Follow {e(b["name"])}"></button></div>')
     body = f"""
 <section class="head"><div class="wrap"><nav class="crumbs"><a href="{base}">Home</a> <span>/</span> Brands</nav>
 <div class="head-row"><div><h1>All brands</h1><p class="sub"><b>{n_brands}</b> of {len(blist)} brands have a sale on right now</p></div></div>
@@ -440,6 +521,11 @@ def home(base, deals, brands, blist, by_brand, counts, hour, t_gen, generated, b
         for s in ("lawn", "unstitched", "kurta", "formal", "under-2000", "70-off", "last-chance", "new-today"))
     home_items = []
     rails = []
+    # newest sales first: the script turns seen_min into "12 min ago"
+    dropped = pick(lambda d: d.get("seen_min"), n=16, per_brand=2, key=lambda d: -(d.get("seen_min") or 0))
+    home_items += dropped
+    drop_rail = rail("Just dropped", f"{base}search/?sort=new", dropped, brands, hour,
+                     "Went on sale in the last few hours").replace('class="rail wrap"', 'class="rail wrap dropped"')
     for title, slug, test, sub in [
         ("Biggest drops right now", "70-off", lambda d: True, "The deepest discounts across every brand"),
         ("New on sale today", "new-today", lambda d: is_new(d, hour), "Went on sale in the last 24 hours"),
@@ -478,13 +564,24 @@ def home(base, deals, brands, blist, by_brand, counts, hour, t_gen, generated, b
   <div class="rail-head"><div><h2>Sales on right now</h2><p>{len(on)} brands have a sale on. Tap one to see everything.</p></div><div class="rail-nav"><a class="see" href="{base}brands/">All brands</a></div></div>
   <div class="bchips">{brand_chips}</div>
 </section>
+<section class="wrap block picks-wrap">
+  <div class="picks">
+    <div class="picks-art" aria-hidden="true">{''.join(f'<img src="{e(img_src(d["image"], 300))}" alt="">' for d in dropped[:3])}</div>
+    <div class="picks-txt"><h2>Your 10 picks for today</h2><p>Swipe a few. Home then shows more of what you like, first.</p></div>
+    <button class="btn pink deck-open" type="button">Start swiping</button>
+  </div>
+</section>
+<section class="wrap block mine" hidden><div class="rail-head"><div><h2>Your brands</h2><p>Brands you follow</p></div></div><div class="bchips mine-chips"></div></section>
+<section class="rail wrap foryou" hidden><div class="rail-head"><div><h2>Picked for you</h2><p class="foryou-why">From what you liked and saved</p></div>
+  <div class="rail-nav"><button class="arrow prev" type="button" aria-label="Scroll left">‹</button><button class="arrow next" type="button" aria-label="Scroll right">›</button></div></div><div class="track"></div></section>
 <section class="wrap block"><div class="tiles">{tiles}</div></section>
+{drop_rail}
 {''.join(rails[:3])}
 <section class="wrap promo">
   <div class="promo-in">
     <div><h2>Never miss your brand's sale</h2>
     <p>Follow your favourite brands and save items. The Sale Mela app tells you the moment a sale starts, a price drops, or your size is about to sell out.</p>
-    <div class="promo-cta"><a class="btn white" href="{APK_URL}">Get the Android app</a><span>Free · no sign-up needed</span></div></div>
+    <div class="promo-cta"><a class="btn white" href="{APK_URL}">Get the Android app</a><span>Free. Sign in with the same account and your saved items and brands follow you.</span></div></div>
     <ul class="promo-pts"><li><b>12 min</b>between price checks</li><li><b>{len(brands)}</b>brands watched</li><li><b>0</b>ads, ever</li></ul>
   </div>
 </section>
@@ -507,4 +604,5 @@ if __name__ == "__main__":
     if "--site" in sys.argv:
         SITE = sys.argv[sys.argv.index("--site") + 1].rstrip("/")
         args = [a for a in args if a.rstrip("/") != SITE]
+    FIREBASE = firebase_config()
     build(Path(args[0]), Path(args[1]), base)
