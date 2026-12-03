@@ -1,0 +1,24 @@
+name: QA
+on:
+  push:
+    branches: [qa]
+permissions:
+  contents: write
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p data/logos && B=https://masabomair.github.io/pkdeals/data
+          curl -sf $B/all.json -o data/all.json && curl -sf $B/brands.json -o data/brands.json
+          python3 web/build.py data web/dist
+          (cd web/dist && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          mkdir -p shots && npm i -s playwright@1.48.2 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          node qa/acct.js
+      - name: Save screenshots to a branch
+        if: always()
+        run: |
+          cd shots && git init -q && git checkout -q -b s && git add -A
+          git -c user.name=qa -c user.email=qa@users.noreply.github.com commit -qm shots
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:qa-shots-web
