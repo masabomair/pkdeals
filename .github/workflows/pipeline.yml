@@ -111,6 +111,12 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: python3 collector/push_alerts.py --full docs/data/brands.json
 
+      # the website (masabomair.github.io/pkdeals/site/), rebuilt from the same deals;
+      # if it ever fails, the deals still go out
+      - name: Website
+        continue-on-error: true
+        run: python3 web/build.py docs/data docs/site --base /pkdeals/site/ --site https://masabomair.github.io
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
