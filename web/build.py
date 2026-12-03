@@ -26,7 +26,7 @@ APK_URL = "https://github.com/masabomair/pkdeals/releases/latest/download/SaleMe
 
 def firebase_config():
     """The app's Firebase web settings (app/lib/firebase_config.dart); these are public by design."""
-    src = (HERE.parent / "app" / "lib" / "firebase_config.dart").read_text()
+    src = (HERE.parent / "app" / "lib" / "firebase_config.dart").read_text(encoding="utf-8")
     get = lambda n: (re.search(n + r"\s*=\s*'([^']*)'", src) or [None, ""])[1]
     return {"apiKey": get("firebaseApiKey"), "authDomain": get("firebaseAuthDomain"), "projectId": get("firebaseProjectId"),
             "storageBucket": get("firebaseStorageBucket"), "messagingSenderId": get("firebaseSenderId"),
@@ -45,11 +45,11 @@ def plain(n):
 # ------------------------------------------------------------------ data
 
 def load(data_dir):
-    raw = json.loads((data_dir / "all.json").read_text())
+    raw = json.loads((data_dir / "all.json").read_text(encoding="utf-8"))
     cols = raw["cols"]
     rows = [dict(zip(cols, r)) for r in raw["rows"]]
     deals = [d for d in rows if d.get("category") in ("Ready to Wear", "Unstitched") and d.get("image")]
-    b = json.loads((data_dir / "brands.json").read_text())
+    b = json.loads((data_dir / "brands.json").read_text(encoding="utf-8"))
     brands = {x["id"]: x for x in b["brands"]}
     return raw["generated"], deals, brands
 
@@ -152,7 +152,7 @@ def dart_tables(src):
 
 
 def assistant_tables():
-    t = dart_tables((HERE.parent / "app" / "lib" / "assistant.dart").read_text())
+    t = dart_tables((HERE.parent / "app" / "lib" / "assistant.dart").read_text(encoding="utf-8"))
     occ = {k: [label, t[ref]] for k, (label, ref) in t.get("_occasions", {}).items()}
     t["_occasions"] = occ
     return {k.lstrip("_"): v for k, v in t.items()}
@@ -274,7 +274,7 @@ VERSION = str(int(time.time()))
 def write(out, rel, text):
     p = out / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
 
 
 def write_chunks(out, key, items):
@@ -292,7 +292,7 @@ def ago(t_gen, iso):
         return "started within the hour"
     if h < 48:
         return f"started {int(h)} h ago"
-    return f"on since {datetime.fromisoformat(iso).strftime('%-d %b')}"
+    return f"on since {datetime.fromisoformat(iso).strftime('%d %b').lstrip('0')}"
 
 
 def listing(base, out, key, title, h1, sub, desc, items, brands, bidx, hour, *, crumbs, head_extra="",
@@ -374,7 +374,7 @@ def build(data_dir, out, base):
 
     on_sale = [b for b in blist if by_brand.get(b["id"])]
     n_brands = len(on_sale)
-    stamp = t_gen.strftime("%-d %b, %H:%M UTC")
+    stamp = t_gen.strftime("%d %b, %H:%M UTC").lstrip("0")
 
     # ---- collections
     counts = {}
@@ -549,7 +549,7 @@ def home(base, deals, brands, blist, by_brand, counts, hour, t_gen, generated, b
     body = f"""
 <section class="hero">
   <div class="wrap hero-in">
-    <p class="live"><i></i>Live · updated {t_gen.strftime('%-d %b, %H:%M')} UTC</p>
+    <p class="live"><i></i>Live · updated {t_gen.strftime('%d %b, %H:%M').lstrip('0')} UTC</p>
     <h1>Every sale in Pakistan.<br><span>One place.</span></h1>
     <p class="lead"><b class="num" data-to="{total}">{plain(total)}</b> items on sale from <b>{len(on)}</b> brands, up to <b>{top_off}% off</b>. Prices checked with each brand about every 12 minutes.</p>
     <form class="hero-search" action="{base}search/" role="search">
