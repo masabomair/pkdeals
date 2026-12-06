@@ -243,7 +243,7 @@ def page(base, title, desc, body, *, canonical="", og_image="", config=None, act
 <footer class="foot">
   <div class="foot-in">
     <div class="foot-brand"><a class="brand" href="{base}"><img src="{base}assets/icon.png" alt="" width="30" height="30"><span>Sale<b>Mela</b></span></a>
-      <p>Every sale from Pakistan's clothing brands, in one place. Prices checked with each brand about every 12 minutes.</p></div>
+      <p>Every sale from Pakistan's clothing brands, in one place.</p></div>
     <div><h4>Shop</h4><a href="{base}sale/women/">Women</a><a href="{base}sale/men/">Men</a><a href="{base}sale/boys/">Boys</a><a href="{base}sale/girls/">Girls</a></div>
     <div><h4>Popular</h4><a href="{base}sale/lawn/">Lawn sale</a><a href="{base}sale/unstitched/">Unstitched</a><a href="{base}sale/kurta/">Kurtas</a><a href="{base}sale/70-off/">70%+ off</a></div>
     <div><h4>Sale Mela</h4><a href="{base}brands/">All brands</a><a href="{APK_URL}">Android app</a><a href="https://masabomair.github.io/pkdeals/privacy.html">Privacy</a><a href="mailto:salemela.app@gmail.com">Contact</a></div>
@@ -549,9 +549,7 @@ def home(base, deals, brands, blist, by_brand, counts, hour, t_gen, generated, b
     body = f"""
 <section class="hero">
   <div class="wrap hero-in">
-    <p class="live"><i></i>Live · updated {t_gen.strftime('%d %b, %H:%M').lstrip('0')} UTC</p>
     <h1>Every sale in Pakistan.<br><span>One place.</span></h1>
-    <p class="lead"><b class="num" data-to="{total}">{plain(total)}</b> items on sale from <b>{len(on)}</b> brands, up to <b>{top_off}% off</b>. Prices checked with each brand about every 12 minutes.</p>
     <form class="hero-search" action="{base}search/" role="search">
       <input name="q" type="search" autocomplete="off" placeholder="Try “lawn 3 piece”, “kurta” or “Gul Ahmed”" aria-label="Search deals">
       <button class="btn pink" type="submit">Search</button>
@@ -580,9 +578,8 @@ def home(base, deals, brands, blist, by_brand, counts, hour, t_gen, generated, b
 <section class="wrap promo">
   <div class="promo-in">
     <div><h2>Never miss your brand's sale</h2>
-    <p>Follow your favourite brands and save items. The Sale Mela app tells you the moment a sale starts, a price drops, or your size is about to sell out.</p>
-    <div class="promo-cta"><a class="btn white" href="{APK_URL}">Get the Android app</a><span>Free. Sign in with the same account and your saved items and brands follow you.</span></div></div>
-    <ul class="promo-pts"><li><b>12 min</b>between price checks</li><li><b>{len(brands)}</b>brands watched</li><li><b>0</b>ads, ever</li></ul>
+    <p>Follow your favourite brands and save items. The Sale Mela app tells you the moment a sale starts, a price drops, or your size is about to sell out.</p></div>
+    <div class="promo-cta"><a class="btn white" href="{APK_URL}">Get the Android app</a><span>Free, and your saved items and brands come with you.</span></div>
   </div>
 </section>
 {''.join(rails[3:])}"""
