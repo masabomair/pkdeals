@@ -360,6 +360,37 @@ def build(data_dir, out, base):
           max((d["off"] for d in by_brand.get(b["id"], [])), default=b.get("max_off") or 0),
           1 if b.get("type") == "manual" else 0, 1 if b.get("sale_live") else 0] for b in blist],
         separators=(",", ":"), ensure_ascii=False))
+    # search suggestions, as the app makes them (app/lib/search.dart): title words and
+    # two-word phrases with their deal counts, plus who / type / garment / fabric with counts
+    stop = set(dart_tables((HERE.parent / "app" / "lib" / "search.dart").read_text(encoding="utf-8")).get("_stop", []))
+    counts = {}
+    for d in deals:
+        w = re.findall(r"[a-z]+", d["title"].lower())
+        seen = set()
+        for i, x in enumerate(w):
+            if len(x) >= 3 and x not in stop:
+                seen.add(x)
+            if i + 1 < len(w) and len(x) >= 3 and len(w[i + 1]) >= 3 and x not in stop and w[i + 1] not in stop:
+                seen.add(f"{x} {w[i + 1]}")
+        for t in seen:
+            counts[t] = counts.get(t, 0) + 1
+    terms = sorted(((t, n) for t, n in counts.items() if n >= 3), key=lambda x: -x[1])[:5000]
+    cats = []
+    for label, val, test in (("Women", "W", lambda d: d["gender"] == "W"), ("Men", "M", lambda d: d["gender"] == "M"),
+                             ("Boys", "B", lambda d: d["gender"] == "K" and d.get("kid") != "G"),
+                             ("Girls", "G", lambda d: d["gender"] == "K" and d.get("kid") != "B")):
+        cats.append([label, "Shopping for", "g", val, sum(1 for d in deals if test(d))])
+    cats.append(["Ready to Wear", "Type", "t", "r", sum(1 for d in deals if d["category"] != "Unstitched")])
+    cats.append(["Unstitched", "Type", "t", "u", sum(1 for d in deals if d["category"] == "Unstitched")])
+    for key, group, p in (("kind", "Garment", "k"), ("fabric", "Fabric", "f")):
+        c = {}
+        for d in deals:
+            if d.get(key):
+                c[d[key]] = c.get(d[key], 0) + 1
+        cats += [[v, group, p, v, n] for v, n in sorted(c.items(), key=lambda x: -x[1]) if v != "Other"]
+    write(out, "d/suggest.json", json.dumps({"terms": terms, "cats": cats,
+                                              "popular": [t for t, _ in terms if " " not in t][:12]},
+                                             separators=(",", ":"), ensure_ascii=False))
     # the app's assistant word lists, read straight from its code so both understand the same words
     write(out, "d/ask.json", json.dumps(assistant_tables(), separators=(",", ":"), ensure_ascii=False))
     # a mixed sample for the swipe deck: good discounts, every kind of shopper

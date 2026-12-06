@@ -647,6 +647,79 @@
   const bfind = $('.bfind input');
   if (bfind) bfind.addEventListener('input', () => { const q = bfind.value.trim().toLowerCase(); $$('.brow').forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); }); });
 
+  /* ------------------------------------------------------------ search suggestions (as in the app) */
+  let sugData = null;
+  const sugLoad = () => (sugData ||= fetch(`${base}d/suggest.json`).then((r) => r.json()).catch(() => ({ terms: [], cats: [], popular: [] })));
+  const recent = () => store.get('sm-recent', []);
+  const remember = (q) => { q = q.trim(); if (q) store.set('sm-recent', [q, ...recent().filter((x) => x !== q)].slice(0, 8)); };
+  const SG = { g: { W: 'W', M: 'M', B: 'B', G: 'G' } };
+  const hl = (text, q) => { const i = text.toLowerCase().indexOf(q); return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<b>${esc(text.slice(i, i + q.length))}</b>${esc(text.slice(i + q.length))}`; };
+  $$('form.search, form.hero-search').forEach((form) => {
+    const input = $('input', form);
+    if (!input) return;
+    form.classList.add('sug-host');
+    const box = document.createElement('div');
+    box.className = 'sug-box'; box.id = `sug-${Math.random().toString(36).slice(2, 8)}`; box.setAttribute('role', 'listbox'); box.hidden = true;
+    form.append(box);
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', box.id); input.setAttribute('aria-expanded', 'false');
+    let active = -1;
+    const opts = () => $$('.sug-opt', box);
+    const setActive = (i) => {
+      const o = opts(); if (!o.length) return;
+      active = (i + o.length) % o.length;
+      o.forEach((x, k) => x.classList.toggle('on', k === active));
+      input.setAttribute('aria-activedescendant', o[active].id);
+      o[active].scrollIntoView({ block: 'nearest' });
+    };
+    const head = (t) => `<div class="sug-head">${t}</div>`;
+    let n = 0;
+    const opt = (href, html, extra = '', q = '') => `<a class="sug-opt" role="option" id="${box.id}-${n++}" href="${href}"${q ? ` data-q="${esc(q)}"` : ''}>${html}${extra ? `<small>${extra}</small>` : ''}</a>`;
+    const render = async () => {
+      const q = input.value.trim().toLowerCase();
+      const [s] = await Promise.all([sugLoad(), brandsReady]);
+      if (input.value.trim().toLowerCase() !== q) return;   // typed on meanwhile
+      n = 0; active = -1;
+      let h = '';
+      if (!q) {
+        const r = recent();
+        if (r.length) h += `<div class="sug-head row">Recent searches<button type="button" class="linkish sug-clear">Clear</button></div><div class="sug-chips">${r.map((x) => `<a class="sug-chip sug-opt" role="option" id="${box.id}-${n++}" data-q="${esc(x)}" href="${base}search/?q=${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>`;
+        h += head('Popular right now') + `<div class="sug-chips">${s.popular.map((x) => `<a class="sug-chip sug-opt" role="option" id="${box.id}-${n++}" data-q="${esc(x)}" href="${base}search/?q=${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>`;
+        const top = brands.filter((b) => b[4]).slice(0, 6);
+        h += head('Biggest sales') + top.map((b) => opt(`${base}brand/${esc(b[0])}/`, `<span class="sug-l"><span class="sug-logo">${logo(brands.indexOf(b), 26)}</span><span class="sug-t" translate="no">${esc(b[1])}</span></span>`, `${fmt(b[4])} on sale · up to ${b[5]}% off`)).join('');
+      } else {
+        const cats = s.cats.filter(([l]) => { const x = l.toLowerCase(); return x.startsWith(q) || x.includes(` ${q}`) || x.includes(`/${q}`) || (q.length >= 3 && x.includes(q)); }).slice(0, 5);
+        if (cats.length) h += head('Categories') + cats.map(([l, g, p, v, c]) => opt(`${base}search/?${p}=${encodeURIComponent(v)}`, `<span class="sug-l"><span class="sug-t">${hl(l, q)}<em>${esc(g)}</em></span></span>`, `${fmt(c)} deals`)).join('');
+        const bs = brands.filter((b) => b[1].toLowerCase().includes(q) || b[0].includes(q.replace(/\s+/g, '')))
+          .sort((a, b) => (b[1].toLowerCase().startsWith(q) ? 1 : 0) - (a[1].toLowerCase().startsWith(q) ? 1 : 0) || b[4] - a[4]).slice(0, 5);
+        if (bs.length) h += head('Brands') + bs.map((b) => opt(`${base}brand/${esc(b[0])}/`, `<span class="sug-l"><span class="sug-logo">${logo(brands.indexOf(b), 26)}</span><span class="sug-t" translate="no">${hl(b[1], q)}</span></span>`, b[4] ? `${fmt(b[4])} on sale · up to ${b[5]}% off` : b[7] ? 'Sale live on their website' : 'No sale right now')).join('');
+        const terms = s.terms.filter(([t]) => t.startsWith(q) || t.includes(` ${q}`)).slice(0, 6);
+        h += head('Search for') + opt(`${base}search/?q=${encodeURIComponent(input.value.trim())}`, `<span class="sug-l"><span class="sug-t">“${esc(input.value.trim())}”</span></span>`, 'all matching deals', input.value.trim())
+          + terms.filter(([t]) => t !== q).map(([t, c]) => opt(`${base}search/?q=${encodeURIComponent(t)}`, `<span class="sug-l"><span class="sug-t">${hl(t, q)}</span></span>`, `${fmt(c)} deals`, t)).join('');
+      }
+      box.innerHTML = h;
+      box.hidden = false; input.setAttribute('aria-expanded', 'true');
+    };
+    const hide = () => { box.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    let t;
+    input.addEventListener('focus', render);
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 60); });
+    input.addEventListener('keydown', (ev) => {
+      if (box.hidden) return;
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(active + 1); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(active - 1); }
+      else if (ev.key === 'Enter' && active >= 0) { ev.preventDefault(); opts()[active].click(); }
+      else if (ev.key === 'Escape') { ev.stopPropagation(); hide(); }
+    });
+    box.addEventListener('mousedown', (ev) => ev.preventDefault());   // keep focus in the box while clicking
+    box.addEventListener('click', (ev) => {
+      if (ev.target.closest('.sug-clear')) { store.del('sm-recent'); render(); return; }
+      const a = ev.target.closest('.sug-opt');
+      if (a?.dataset.q) remember(a.dataset.q);
+    });
+    input.addEventListener('blur', () => setTimeout(hide, 120));
+    form.addEventListener('submit', () => remember(input.value));
+  });
+
   /* ------------------------------------------------------------ Ask: the assistant */
   const askEl = $('#ask'), log = $('.ask-log');
   let assistant = null, askAll = [], askLoaded = 0, askChunks = 0, askDone = false, askLoading = null;
