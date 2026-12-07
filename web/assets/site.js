@@ -209,6 +209,38 @@
     if (c && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openQv(c.dataset.id); }
   });
 
+  /* gallery: up to 3 photos on the product page (the first is already showing) */
+  const galShards = new Map();
+  const galOf = (pid) => {
+    const n = Number(pid) % 128;
+    if (!Number.isFinite(n)) return Promise.resolve([]);
+    if (!galShards.has(n)) galShards.set(n, fetch(`${base}d/g/${n}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+    return galShards.get(n).then((s) => s[pid] || []);
+  };
+  let galGo = null;
+  const addGallery = async (d) => {
+    galGo = null;
+    const more = (await galOf(d[I.id])).slice(0, 2);
+    const box = $('.qv-img', qv), gal = $('.gal', box);
+    if (!more.length || !gal || qvDeal !== d) return;
+    gal.insertAdjacentHTML('beforeend', more.map((u, i) => `<img src="${esc(u)}" alt="${esc(d[I.t])}, photo ${i + 2}" loading="lazy" decoding="async">`).join(''));
+    const n = more.length + 1;
+    box.insertAdjacentHTML('beforeend', `<button class="gal-arrow prev" type="button" aria-label="Previous photo">‹</button><button class="gal-arrow next" type="button" aria-label="Next photo">›</button><div class="gal-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</div><span class="gal-count">1/${n}</span>`);
+    const dots = $$('.gal-dots i', box), count = $('.gal-count', box);
+    const at = () => Math.round(gal.scrollLeft / gal.clientWidth);
+    const paintGal = () => { const k = at(); dots.forEach((x, i) => x.classList.toggle('on', i === k)); count.textContent = `${k + 1}/${n}`; };
+    galGo = (step) => gal.scrollTo({ left: Math.max(0, Math.min(n - 1, at() + step)) * gal.clientWidth, behavior: 'smooth' });
+    gal.addEventListener('scroll', () => requestAnimationFrame(paintGal), { passive: true });
+    $('.gal-arrow.prev', box).onclick = () => galGo(-1);
+    $('.gal-arrow.next', box).onclick = () => galGo(1);
+    paintGal();
+  };
+  document.addEventListener('keydown', (ev) => {
+    if (qv.hidden || !galGo || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (ev.key === 'ArrowRight') galGo(1);
+    if (ev.key === 'ArrowLeft') galGo(-1);
+  });
+
   const qv = $('#qv');
   let qvDeal = null;
   const openQv = async (id) => {
@@ -228,7 +260,7 @@
     const fav = favs.includes(b[0]);
     qv.querySelector('.qv-panel').innerHTML = `
       <button class="x" type="button" data-close aria-label="Close">×</button>
-      <div class="qv-img"><img src="${esc(img(d[I.im], 900))}" alt="${esc(d[I.t])}"></div>
+      <div class="qv-img"><div class="gal"><img src="${esc(img(d[I.im], 900))}" alt="${esc(d[I.t])}"></div></div>
       <div class="qv-body">
         <div class="qv-brand"><a href="${base}brand/${esc(b[0])}/">${logo(d[I.b])}<span>${esc(b[1])}</span></a><button class="follow mini-follow${fav ? ' on' : ''}" type="button" data-brand="${esc(b[0])}">${fav ? '✓ Following' : 'Follow'}</button></div>
         <h2>${esc(d[I.t])}</h2>
@@ -247,6 +279,7 @@
         </div>
       </div>`;
     qv.hidden = false; lock();
+    addGallery(d);
     Taste.learn(d, 0.25, false);
     if (location.hash !== `#p=${id}`) history.pushState({ qv: id }, '', `#p=${id}`);
     qv.querySelector('.x').focus();

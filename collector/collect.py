@@ -65,6 +65,8 @@ DROP = {"Footwear", "Bags & Accessories", "Home", "Baby extras", "Add-ons"}   # 
 # grown-up clothes never cost this little: below it is an add-on, a sample or
 # a price in another currency (Qalamkar lists some items in dollars)
 MIN_ADULT_PRICE = 300
+GALLERY = 3          # photos per product at most (the first is in all.json)
+GALLERY_SHARDS = 128 # the extra photos are split into this many small files (data/g/<n>.json)
 # clearly a garment: words like "Beauty" or "Salt" in its name (a frock
 # called "Beauty", a "Salt & Pepper" tee) don't make it a beauty product
 GARMENT = re.compile(r"shirt|\btees?\b|kurta|kurti|\bsuit|frock|pa?jama|pyjama|trouser|jeans|dress|jumpsuit|"
@@ -421,7 +423,13 @@ def to_deal(brand, p):
     if gender != "Kids" and price < MIN_ADULT_PRICE:
         return None
     pieces, kind = pieces_and_kind(p, category)
-    return {
+    # up to 2 more photos (3 in all) for the product page's gallery
+    more = []
+    for i in (p.get("images") or [])[1:]:
+        src = i.get("src") if isinstance(i, dict) else None
+        if src and len(more) < GALLERY - 1:
+            more.append(src + ("&" if "?" in src else "?") + "width=900")
+    deal = {
         "id": f"{brand['id']}-{p['id']}",
         "brand": brand["id"],
         "title": p.get("title", "").strip(),
@@ -440,6 +448,9 @@ def to_deal(brand, p):
         "fabric": fabric(p, brand["name"]) if category in ("Ready to Wear", "Unstitched") else None,
         "kid": kid_of(p) if gender == "Kids" else None,
     }
+    if more:
+        deal["more"] = more
+    return deal
 
 
 def fetch_text(url):
@@ -625,6 +636,21 @@ def write_all(deals, brands, now):
                                              ensure_ascii=False, separators=(",", ":")))
 
 
+def write_gallery(deals):
+    """The extra photos of each deal, for the website's product page, in small
+    files so opening a product downloads only one of them: g/<product id % 128>.json
+    holds {product id: [photo 2, photo 3]}. all.json stays as small as before."""
+    shards = [{} for _ in range(GALLERY_SHARDS)]
+    for d in deals:
+        pid = d["id"].split("-", 1)[-1]
+        if d.get("more") and pid.isdigit():
+            shards[int(pid) % GALLERY_SHARDS][pid] = d["more"][:GALLERY - 1]
+    g = OUT / "g"
+    g.mkdir(exist_ok=True)
+    for n, s in enumerate(shards):
+        (g / f"{n}.json").write_text(json.dumps(s, separators=(",", ":")))
+
+
 def main():
     brands = json.loads((ROOT / "brands.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
@@ -739,6 +765,7 @@ def main():
         if len(top) >= 2000:
             break
     write_all(all_deals, brands, now)
+    write_gallery(all_deals)
     (OUT / "top.json").write_text(json.dumps({"generated": now, "deals": top}, ensure_ascii=False, separators=(",", ":")))
     (OUT / "brands.json").write_text(json.dumps({"generated": now,
                                                  # tells phones that push alerts are live, so their own check stays quiet

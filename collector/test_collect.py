@@ -258,3 +258,16 @@ class QaFindings(unittest.TestCase):
         self.assertIsNone(to_deal(BRAND, cheap))
         kids = {**product(("2-3Y", 208, 695)), "title": "Infant Girls Basic Tights", "product_type": ""}
         self.assertIsNotNone(to_deal({**BRAND, "gender": "Kids"}, kids))
+
+
+class Gallery(unittest.TestCase):
+    def test_keeps_at_most_two_more_photos(self):
+        p = product(("S", 1999, 3699))
+        p["images"] = [{"src": f"https://cdn.shopify.com/a{i}.jpg?v=1"} for i in range(6)]
+        d = to_deal(BRAND, p)
+        self.assertEqual(d["more"], ["https://cdn.shopify.com/a1.jpg?v=1&width=900", "https://cdn.shopify.com/a2.jpg?v=1&width=900"])
+
+    def test_one_photo_means_no_gallery(self):
+        p = product(("S", 1999, 3699))
+        p["images"] = [{"src": "https://cdn.shopify.com/a0.jpg"}]
+        self.assertNotIn("more", to_deal(BRAND, p))

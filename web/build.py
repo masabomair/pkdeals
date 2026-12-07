@@ -343,6 +343,9 @@ def build(data_dir, out, base):
     shutil.copy(HERE.parent / "app" / "assets" / "icon" / "icon.png", out / "assets" / "icon.png")
     if (data_dir / "logos").exists():
         shutil.copytree(data_dir / "logos", out / "logos")
+    # the product pages' extra photos (up to 2 more per product), from the collector
+    if (data_dir / "g").exists():
+        shutil.copytree(data_dir / "g", out / "d" / "g")
 
     # brands that have deals, in data order; index for the compact files
     by_brand = {}

@@ -837,6 +837,25 @@ class ProductSheet extends StatefulWidget {
 }
 
 class _ProductSheetState extends State<ProductSheet> {
+  /// The first photo exactly as before: the card's copy at once, the
+  /// brand's sharper copy faded in on top once it has fully arrived.
+  Widget _mainPhoto(Deal d, String? sharp) => Stack(
+    fit: StackFit.expand,
+    children: [
+      DealImage(d.image, cacheWidth: 900, fit: BoxFit.cover),
+      if (sharp != null && sharp != d.image)
+        CachedNetworkImage(
+          imageUrl: sharp,
+          fit: BoxFit.cover,
+          memCacheWidth: 900,
+          fadeInDuration: const Duration(milliseconds: 250),
+          // nothing while it downloads: the card photo stays visible
+          placeholder: (_, _) => const SizedBox.shrink(),
+          errorWidget: (_, _, _) => const SizedBox.shrink(),
+        ),
+    ],
+  );
+
   LiveInfo? live;
   bool checking = !kIsWeb;
   int page = 0;
@@ -889,11 +908,16 @@ class _ProductSheetState extends State<ProductSheet> {
     final sizes = (lv != null && lv.inStock && lv.sizes.isNotEmpty)
         ? lv.sizes
         : d.sizes;
-    // only the main photo: the card's copy at once (already downloaded), and
-    // the brand's sharper copy faded in on top once it has fully arrived
+    // the main photo: the card's copy at once (already downloaded), and the
+    // brand's sharper copy faded in on top once it has fully arrived; then up
+    // to 2 more photos from the same stock check (3 in all), to swipe through
     final sharp = (lv != null && lv.images.isNotEmpty) ? lv.images.first : null;
+    final more = (lv != null && lv.images.length > 1)
+        ? lv.images.skip(1).take(2).toList()
+        : const <String>[];
     final images = [
       if (sharp != null) sharp else if (d.image != null) d.image!,
+      ...more,
     ];
     final r = RC.of(context);
     final brand = Store.i.brandName(d.brand);
@@ -915,23 +939,26 @@ class _ProductSheetState extends State<ProductSheet> {
           width: double.infinity,
           // the main photo; tap to see it full screen
           child: GestureDetector(
-            onTap: images.isEmpty ? null : () => openViewer(context, images),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DealImage(d.image, cacheWidth: 900, fit: BoxFit.cover),
-                if (sharp != null && sharp != d.image)
-                  CachedNetworkImage(
-                    imageUrl: sharp,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 900,
-                    fadeInDuration: const Duration(milliseconds: 250),
-                    // nothing while it downloads: the card photo stays visible
-                    placeholder: (_, _) => const SizedBox.shrink(),
-                    errorWidget: (_, _, _) => const SizedBox.shrink(),
-                  ),
-              ],
-            ),
+            onTap: images.isEmpty
+                ? null
+                : () => openViewer(context, images, start: page),
+            child: images.length > 1
+                ? PageView.builder(
+                    itemCount: images.length,
+                    onPageChanged: (i) => setState(() => page = i),
+                    itemBuilder: (_, i) => i == 0
+                        ? _mainPhoto(d, sharp)
+                        : CachedNetworkImage(
+                            imageUrl: images[i],
+                            fit: BoxFit.cover,
+                            memCacheWidth: 900,
+                            fadeInDuration: const Duration(milliseconds: 200),
+                            placeholder: (_, _) => ColoredBox(color: r.field),
+                            errorWidget: (_, _, _) =>
+                                ColoredBox(color: r.field),
+                          ),
+                  )
+                : _mainPhoto(d, sharp),
           ),
         ),
         Positioned(
