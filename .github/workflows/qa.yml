@@ -3,8 +3,35 @@ on:
   push:
     branches: [qa]
 jobs:
-  check:
+  android:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: python3 qa/imgcheck.py
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Get APK
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p apk shots
+          gh release download build-36 -p 'SaleMela-3.4.3.apk' -D apk
+          ls -la apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: {MSG: "${{ github.event.head_commit.message }}"}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: python3 qa/android.py
+      - name: Save screenshots to a branch
+        if: always()
+        run: |
+          cd shots && git init -q && git checkout -q -b s && git add -A
+          git -c user.name=qa -c user.email=qa@users.noreply.github.com commit -qm shots
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:qa-shots-gallery-${{ github.run_number }}
