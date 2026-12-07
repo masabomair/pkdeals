@@ -212,7 +212,7 @@
   /* gallery: up to 3 photos on the product page (the first is already showing) */
   const galShards = new Map();
   const galOf = (pid) => {
-    const n = Number(pid) % 128;
+    const n = Number(pid) % 251;   // the collector splits the photos into 251 files
     if (!Number.isFinite(n)) return Promise.resolve([]);
     if (!galShards.has(n)) galShards.set(n, fetch(`${base}d/g/${n}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
     return galShards.get(n).then((s) => s[pid] || []);

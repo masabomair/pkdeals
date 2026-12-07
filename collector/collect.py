@@ -66,7 +66,7 @@ DROP = {"Footwear", "Bags & Accessories", "Home", "Baby extras", "Add-ons"}   # 
 # a price in another currency (Qalamkar lists some items in dollars)
 MIN_ADULT_PRICE = 300
 GALLERY = 3          # photos per product at most (the first is in all.json)
-GALLERY_SHARDS = 128 # the extra photos are split into this many small files (data/g/<n>.json)
+GALLERY_SHARDS = 251 # the extra photos are split into this many small files (data/g/<n>.json); a prime spreads Shopify ids evenly
 # clearly a garment: words like "Beauty" or "Salt" in its name (a frock
 # called "Beauty", a "Salt & Pepper" tee) don't make it a beauty product
 GARMENT = re.compile(r"shirt|\btees?\b|kurta|kurti|\bsuit|frock|pa?jama|pyjama|trouser|jeans|dress|jumpsuit|"
@@ -638,7 +638,7 @@ def write_all(deals, brands, now):
 
 def write_gallery(deals):
     """The extra photos of each deal, for the website's product page, in small
-    files so opening a product downloads only one of them: g/<product id % 128>.json
+    files so opening a product downloads only one of them: g/<product id % 251>.json
     holds {product id: [photo 2, photo 3]}. all.json stays as small as before."""
     shards = [{} for _ in range(GALLERY_SHARDS)]
     for d in deals:
