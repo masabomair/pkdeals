@@ -1,0 +1,10 @@
+name: QA
+on:
+  push:
+    branches: [qa]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 qa/imgcheck.py
