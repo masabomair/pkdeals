@@ -1,0 +1,12 @@
+<!-- Only in the APK from our own download page (SELF_UPDATE=true, see
+     build.gradle.kts). Google Play updates its version itself and doesn't
+     allow these permissions, so the Play bundle is built without this file. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+    <application android:usesCleartextTraffic="${updateCleartext}">
+        <meta-data android:name="pk.salemela.update_url" android:value="${updateUrl}"/>
+        <receiver android:name="pk.dealsapp.pk_deals.UpdateReceiver" android:exported="false"/>
+    </application>
+</manifest>

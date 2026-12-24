@@ -1,0 +1,63 @@
+name: Test the app's self-update
+
+# Installs an old version on an emulator and checks that it updates itself.
+# Runs when the updater changes on a work branch, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "app/android/**"
+      - "app/lib/updater.dart"
+      - "app/tool/**"
+      - ".github/workflows/test-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build three versions
+        env:
+          SELF_UPDATE: "true"
+          UPDATE_URL: http://10.0.2.2:8000/update.json
+        run: |
+          mkdir apks
+          for n in 1 2 3; do
+            flutter build apk --release --target-platform android-x64 --build-number=900$n --build-name=9.0.$n
+            cp build/app/outputs/flutter-apk/app-release.apk apks/$n.apk
+          done
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          working-directory: app
+          script: python3 tool/test_update.py
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-test-screens
+          path: app/shots
+          if-no-files-found: ignore

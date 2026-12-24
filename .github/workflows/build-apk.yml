@@ -50,6 +50,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SELF_UPDATE: "true"   # this APK updates itself (Updater.kt); the Play bundle below must not
         run: flutter build apk --release --dart-define=DATA_URL=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
       # the Play Store only accepts app bundles (.aab), signed with the same key
       - if: github.ref == 'refs/heads/play-build'
@@ -57,7 +58,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: flutter build appbundle --release --dart-define=DATA_URL=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
+        run: |
+          flutter build appbundle --release --dart-define=DATA_URL=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data
+          if unzip -p build/app/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml | grep -aq REQUEST_INSTALL_PACKAGES; then
+            echo "::error::The Play bundle contains the self-updater, which Google Play doesn't allow"; exit 1
+          fi
       - name: Rename APK and bundle
         run: |
           # the version from pubspec.yaml (e.g. 3.4.0) goes in the file name, so
@@ -66,6 +71,12 @@ jobs:
           echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
           cp build/app/outputs/flutter-apk/app-release.apk ../SaleMela.apk
           cp build/app/outputs/flutter-apk/app-release.apk "../SaleMela-$VER.apk"
+          # what installed apps read to learn about this version. They compare
+          # the number after the + in pubspec.yaml, so raise it every release
+          CODE=$(grep '^version:' pubspec.yaml | sed 's/.*+//')
+          URL="https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/SaleMela.apk"
+          python3 tool/update_json.py ../SaleMela.apk "$CODE" "$VER" "$URL" > ../update.json
+          cat ../update.json
           if [ -f build/app/outputs/bundle/release/app-release.aab ]; then cp build/app/outputs/bundle/release/app-release.aab ../SaleMela.aab; fi
       - uses: actions/upload-artifact@v7
         with:
@@ -85,3 +96,4 @@ jobs:
             SaleMela-${{ env.APP_VERSION }}.apk
             SaleMela.apk
             SaleMela.aab
+            update.json

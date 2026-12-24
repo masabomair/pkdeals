@@ -45,6 +45,17 @@ android {
         }
     }
 
+    // The APK from our own download page updates itself (Updater.kt). The Play
+    // bundle must not, so this is only on when the build asks for it.
+    if (System.getenv("SELF_UPDATE") == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/selfupdate/AndroidManifest.xml")
+        defaultConfig.manifestPlaceholders["updateUrl"] = System.getenv("UPDATE_URL")
+            ?: "https://github.com/masabomair/pkdeals/releases/latest/download/update.json"
+        // plain http only for the update test, which runs its own small server
+        defaultConfig.manifestPlaceholders["updateCleartext"] =
+            (System.getenv("UPDATE_URL") ?: "").startsWith("http:").toString()
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -64,4 +75,5 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    implementation("androidx.work:work-runtime:2.11.2")  // Updater.kt; same version as the workmanager plugin
 }

@@ -12,6 +12,7 @@ import 'open.dart';
 import 'screens.dart';
 import 'taste.dart';
 import 'ui.dart';
+import 'updater.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,6 +97,14 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Updater.check(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
