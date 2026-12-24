@@ -3,6 +3,7 @@
 apks/1.apk is installed as if downloaded from the website. Version 2 is then
 offered: the app must ask, and install it after a tap. Version 3 must install
 with no tap at all once the app has been left."""
+import base64
 import functools
 import http.server
 import os
@@ -29,6 +30,7 @@ def offer(n):
 
 
 def screen():
+    sh("rm", "-f", "/sdcard/ui.xml", check=False)   # never read an old screen
     sh("uiautomator", "dump", "/sdcard/ui.xml", check=False)
     return sh("cat", "/sdcard/ui.xml", check=False)
 
@@ -37,6 +39,18 @@ def shot(name):
     os.makedirs("shots", exist_ok=True)
     with open(f"shots/{name}.png", "wb") as f:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
+
+
+def fail(why):
+    """Prints what the phone was doing, for the workflow log."""
+    shot("failed")
+    print("SCREEN", base64.b64encode(open("shots/failed.png", "rb").read()).decode())
+    print("FOCUS", sh("sh", "-c", "'dumpsys window | grep -E mCurrentFocus'", check=False))
+    log = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True, errors="replace").stdout
+    for line in log.splitlines():
+        if re.search(r"Updater|PackageInstall|PackageManager|InstallStaging|salemela|WM-|AndroidRuntime|Background activity", line):
+            print("LOG", line[:400])
+    raise SystemExit(f"{why} (version {version()})")
 
 
 def tap(*labels, wait=90, optional=False):
@@ -56,9 +70,7 @@ def tap(*labels, wait=90, optional=False):
         time.sleep(2)
     if optional:
         return False
-    shot("stuck")
-    print(screen()[:6000])
-    raise SystemExit(f"never saw {labels}")
+    fail(f"never saw {labels}")
 
 
 def wait_version(code, seconds):
@@ -67,10 +79,7 @@ def wait_version(code, seconds):
         if version() == code:
             return
         time.sleep(3)
-    shot("not-updated")
-    print(subprocess.run(["adb", "logcat", "-d", "-s", "Updater:*", "PackageInstaller:*", "PackageInstallerSession:*",
-                          "WM-WorkerWrapper:*", "AndroidRuntime:*"], capture_output=True, text=True).stdout[-6000:])
-    raise SystemExit(f"still version {version()}, expected {code}")
+    fail(f"expected version {code}")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
