@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'analytics.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -860,6 +862,10 @@ class _ProductSheetState extends State<ProductSheet> {
   bool checking = !kIsWeb;
   int page = 0;
 
+  /// Photos 2 and 3, from our own data or the live check, whichever answers
+  /// first. Kept once set, so a photo never reloads while it's being viewed.
+  List<String> more = const [];
+
   /// Width ÷ height of the first photo, so the photo area fits it exactly
   /// (tall model shots get a tall frame, square flat-lays a square one).
   double? _ratio;
@@ -887,10 +893,16 @@ class _ProductSheetState extends State<ProductSheet> {
     super.initState();
     Taste.opened(widget.deal); // a small hint about taste
     Track.event('product_open', {'brand': widget.deal.brand});
+    morePhotos(widget.deal).then((v) {
+      if (mounted && more.isEmpty && v.isNotEmpty) setState(() => more = v);
+    });
     liveCheck(widget.deal).then((v) {
       if (!mounted) return;
       setState(() {
         live = v;
+        if (more.isEmpty && v != null) {
+          more = v.images.skip(1).take(2).toList();
+        }
         checking = false;
       });
       // sold out or no longer discounted: drop it from the lists right away
@@ -910,11 +922,8 @@ class _ProductSheetState extends State<ProductSheet> {
         : d.sizes;
     // the main photo: the card's copy at once (already downloaded), and the
     // brand's sharper copy faded in on top once it has fully arrived; then up
-    // to 2 more photos from the same stock check (3 in all), to swipe through
+    // to 2 more photos (3 in all), to swipe through
     final sharp = (lv != null && lv.images.isNotEmpty) ? lv.images.first : null;
-    final more = (lv != null && lv.images.length > 1)
-        ? lv.images.skip(1).take(2).toList()
-        : const <String>[];
     final images = [
       if (sharp != null) sharp else if (d.image != null) d.image!,
       ...more,
@@ -944,6 +953,11 @@ class _ProductSheetState extends State<ProductSheet> {
                 : () => openViewer(context, images, start: page),
             child: images.length > 1
                 ? PageView.builder(
+                    // a mouse can drag it too, not only a finger
+                    scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                      scrollbars: false,
+                      dragDevices: PointerDeviceKind.values.toSet(),
+                    ),
                     itemCount: images.length,
                     onPageChanged: (i) => setState(() => page = i),
                     itemBuilder: (_, i) => i == 0

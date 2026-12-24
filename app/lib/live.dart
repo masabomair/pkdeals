@@ -118,3 +118,42 @@ LiveInfo parseLive(Map<String, dynamic> j) {
     images: images,
   );
 }
+
+/// The collector splits the extra photos into this many files
+/// (GALLERY_SHARDS in collector/collect.py).
+const _galleryFiles = 251;
+final _galleryCache = <int, Map<String, dynamic>>{};
+
+/// The gallery file that holds a deal's extra photos and its key in there,
+/// or null for ids the collector doesn't store photos for.
+({int file, String key})? gallerySlot(String dealId) {
+  final key = dealId.substring(dealId.indexOf('-') + 1);
+  final n = int.tryParse(key);
+  return n == null || n < 0 ? null : (file: n % _galleryFiles, key: key);
+}
+
+/// Up to 2 more photos of a product, from our own data. Unlike the live
+/// check this also works on the web and when the brand's site doesn't
+/// answer. Empty when there are none or it can't be read.
+Future<List<String>> morePhotos(Deal d, {http.Client? client}) async {
+  final slot = gallerySlot(d.id);
+  if (slot == null) return const [];
+  try {
+    var file = _galleryCache[slot.file];
+    if (file == null) {
+      final uri = Uri.parse('$dataUrl/g/${slot.file}.json');
+      final r = await (client?.get(uri) ?? http.get(uri)).timeout(
+        const Duration(seconds: 15),
+      );
+      if (r.statusCode != 200) return const [];
+      file = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      _galleryCache[slot.file] = file;
+    }
+    return [
+      for (final u in (file[slot.key] as List? ?? const []))
+        if (u is String && u.isNotEmpty) u,
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
