@@ -99,7 +99,8 @@ sh("am", "start", "-n", f"{PKG}/pk.dealsapp.pk_deals.MainActivity")
 tap("Skip")
 tap("Update now")
 shot("asked")
-tap("Update", "Install")
+# Android's own question; it may let an app update itself without asking
+tap("Update", "Install", wait=20, optional=True)
 wait_version(9002, 120)
 print("OK: updated to version 2 after a tap")
 

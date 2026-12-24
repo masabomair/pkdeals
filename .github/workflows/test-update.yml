@@ -33,8 +33,16 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Android only accepts an update signed with the same key, so the test
+      # versions share one throwaway key (the real one isn't needed here)
+      - name: Make a test key
+        run: keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testtest -keypass testtest -alias test -keyalg RSA -keysize 2048 -validity 100 -dname CN=test
       - name: Build three versions
         env:
+          KEYSTORE_FILE: ${{ runner.temp }}/test.jks
+          KEYSTORE_PASSWORD: testtest
+          KEY_ALIAS: test
+          KEY_PASSWORD: testtest
           SELF_UPDATE: "true"
           UPDATE_URL: http://10.0.2.2:8000/update.json
         run: |
